@@ -1,6 +1,7 @@
 # Environment & secrets
 .env
-.env.local
+.env.*
+!.env.example
 
 # Python virtual environments & bytecode
 .venv/
@@ -49,6 +50,3 @@ desktop/.tmp_binaries/
 
 # Vercel
 .vercel/
-
-.vercel
-.env*

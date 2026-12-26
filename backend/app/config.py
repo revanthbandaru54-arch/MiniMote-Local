@@ -177,10 +177,10 @@ def _parse_int(value: str | None, default: int) -> int:
 
 
 def _read_env(name: str, default: str = "") -> str:
-    """Read os.environ first (so tests win), then live-read repo-root .env."""
+    """Read os.environ first (so tests win), then live-read repo-root .env (never in frozen .exe)."""
     if name in os.environ:
         return os.environ[name]
-    if _DOTENV_PATH.is_file():
+    if not getattr(sys, "frozen", False) and _DOTENV_PATH.is_file():
         values = dotenv_values(_DOTENV_PATH)
         val = values.get(name)
         if val is not None:
