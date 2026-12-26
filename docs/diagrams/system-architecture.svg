@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 940" width="1400" height="940" font-family="Segoe UI, Inter, Arial, sans-serif">
+  <defs>
+    <filter id="shadow" x="-3%" y="-4%" width="106%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#2A1C14" flood-opacity="0.08"/>
+    </filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2A1C14"/>
+    </marker>
+    <marker id="arrowAccent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#A63A2B"/>
+    </marker>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#2A1C14" fill-opacity="0.06"/>
+    </pattern>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1400" height="940" fill="#F4EFE6"/>
+  <rect width="1400" height="940" fill="url(#dots)"/>
+
+  <!-- Header Banner -->
+  <rect x="30" y="22" width="1340" height="72" rx="14" fill="#2A1C14" filter="url(#shadow)"/>
+  <circle cx="64" cy="58" r="8" fill="#A63A2B"/>
+  <text x="86" y="54" fill="#F4EFE6" font-size="24" font-weight="700" letter-spacing="0.8">MiniMote-Local — System Architecture</text>
+  <text x="86" y="76" fill="#D5C8B8" font-size="12.5" font-family="Consolas, monospace">Standalone Windows Desktop (.exe) · Embedded Vulkan GPU/CPU AI · Hybrid Cloud Gemini · 512 MB Streaming · SQLite WAL</text>
+  <rect x="1152" y="40" width="194" height="36" rx="8" fill="#A63A2B"/>
+  <text x="1249" y="63" fill="#FFFFFF" font-size="12" font-weight="700" text-anchor="middle" font-family="Consolas, monospace">RELEASE v1.0.0 · x64</text>
+
+  <!-- LAYER 1: Client & Desktop Surfaces -->
+  <rect x="30" y="116" width="1340" height="126" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#2A1C14" stroke-opacity="0.16" stroke-width="1.2"/>
+  <rect x="44" y="128" width="224" height="22" rx="5" fill="#2A1C14"/>
+  <text x="56" y="143" fill="#F4EFE6" font-size="10.5" font-weight="700" font-family="Consolas, monospace">LAYER 1 · CLIENT &amp; DESKTOP SHELL</text>
+
+  <!-- Card 1A -->
+  <rect x="48" y="160" width="420" height="68" rx="10" fill="#FBF8F3" stroke="#2A1C14" stroke-width="1.4" filter="url(#shadow)"/>
+  <text x="64" y="182" fill="#2A1C14" font-size="13.5" font-weight="700">Windows Desktop Shell (MiniMote.exe)</text>
+  <text x="64" y="200" fill="#5C4634" font-size="11">PyWebView (Edge WebView2) · PyInstaller --onedir · Inno Setup 6</text>
+  <text x="64" y="216" fill="#5C4634" font-size="10.5" font-family="Consolas, monospace">pystray Tray · Win32 Ctrl+Shift+M · Single-Instance Mutex · Auto-Start</text>
+
+  <!-- Card 1B -->
+  <rect x="490" y="160" width="420" height="68" rx="10" fill="#FBF8F3" stroke="#A63A2B" stroke-width="1.5" filter="url(#shadow)"/>
+  <text x="506" y="182" fill="#A63A2B" font-size="13.5" font-weight="700">Dual-Channel WASAPI Audio Capture</text>
+  <text x="506" y="200" fill="#5C4634" font-size="11">PyAudioWPatch + NumPy · Zero Virtual Cables or Meeting Bots</text>
+  <text x="506" y="216" fill="#5C4634" font-size="10.5" font-family="Consolas, monospace">Mic ("You") + Loopback ("Remote") · 16 kHz PCM · RMS Silence Gate</text>
+
+  <!-- Card 1C -->
+  <rect x="932" y="160" width="420" height="68" rx="10" fill="#FBF8F3" stroke="#2A1C14" stroke-width="1.4" filter="url(#shadow)"/>
+  <text x="948" y="182" fill="#2A1C14" font-size="13.5" font-weight="700">React 19 SPA (Warm Espresso UI)</text>
+  <text x="948" y="200" fill="#5C4634" font-size="11">Landing · Dashboard · Analyze · Detail · Tasks · Sessions · TTS</text>
+  <text x="948" y="216" fill="#5C4634" font-size="10.5" font-family="Consolas, monospace">ComputeSettingsModal · Model Manager · Relation Mic Pill · GCal Sync</text>
+
+  <!-- Connectors L1 -> L2 -->
+  <line x1="258" y1="228" x2="258" y2="266" stroke="#2A1C14" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="700" y1="228" x2="700" y2="266" stroke="#A63A2B" stroke-width="1.8" marker-end="url(#arrowAccent)"/>
+  <line x1="1142" y1="228" x2="1142" y2="266" stroke="#2A1C14" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <text x="712" y="252" fill="#A63A2B" font-size="10" font-family="Consolas, monospace">8s WAV + speaker_label</text>
+  <text x="1154" y="252" fill="#5C4634" font-size="10" font-family="Consolas, monospace">HTTP/WS + FormData (512 MB)</text>
+
+  <!-- LAYER 2: Embedded FastAPI Server -->
+  <rect x="30" y="268" width="1340" height="122" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#2A1C14" stroke-opacity="0.16" stroke-width="1.2"/>
+  <rect x="44" y="280" width="320" height="22" rx="5" fill="#2A1C14"/>
+  <text x="56" y="295" fill="#F4EFE6" font-size="10.5" font-weight="700" font-family="Consolas, monospace">LAYER 2 · FASTAPI SERVER (127.0.0.1:8765 / :8000)</text>
+
+  <rect x="48" y="312" width="248" height="64" rx="9" fill="#FBF8F3" stroke="#2A1C14" stroke-width="1.2"/>
+  <text x="62" y="334" fill="#2A1C14" font-size="12.5" font-weight="700">Static SPA Host</text>
+  <text x="62" y="351" fill="#5C4634" font-size="10.5" font-family="Consolas, monospace">_MEIPASS / frontend/dist</text>
+  <text x="62" y="366" fill="#5C4634" font-size="10">Single-URL desktop &amp; web</text>
+
+  <rect x="312" y="312" width="262" height="64" rx="9" fill="#FBF8F3" stroke="#A63A2B" stroke-width="1.3"/>
+  <text x="326" y="334" fill="#A63A2B" font-size="12.5" font-weight="700">Local AI API (/api/local/*)</text>
+  <text x="326" y="351" fill="#5C4634" font-size="10.5" font-family="Consolas, monospace">status · settings · models · dl</text>
+  <text x="326" y="366" fill="#5C4634" font-size="10">unload · ollama/probe · capture</text>
+
+  <rect x="590" y="312" width="262" height="64" rx="9" fill="#FBF8F3" stroke="#2A1C14" stroke-width="1.2"/>
+  <text x="604" y="334" fill="#2A1C14" font-size="12.5" font-weight="700">Compat &amp; Stream (/api/*)</text>
+  <text x="604" y="351" fill="#5C4634" font-size="10.5" font-family="Consolas, monospace">POST /transcribe/upload (512 MB)</text>
+  <text x="604" y="366" fill="#5C4634" font-size="10">GET /meetings/sync · /analyze</text>
+
+  <rect x="868" y="312" width="248" height="64" rx="9" fill="#FBF8F3" stroke="#2A1C14" stroke-width="1.2"/>
+  <text x="882" y="334" fill="#2A1C14" font-size="12.5" font-weight="700">Workspace API (/api/v1/*)</text>
+  <text x="882" y="351" fill="#5C4634" font-size="10.5" font-family="Consolas, monospace">meetings · tasks · exports</text>
+  <text x="882" y="366" fill="#5C4634" font-size="10">WS /stream · /stream/chunk</text>
+
+  <rect x="1132" y="312" width="220" height="64" rx="9" fill="#2A1C14"/>
+  <text x="1146" y="334" fill="#F4EFE6" font-size="12.5" font-weight="700">Security &amp; Logging</text>
+  <text x="1146" y="351" fill="#D5C8B8" font-size="10.5" font-family="Consolas, monospace">security.py · API/Workspace</text>
+  <text x="1146" y="366" fill="#D5C8B8" font-size="10">PII-Redacted JSONL + desktop.log</text>
+
+  <!-- Connectors L2 -> L3 -->
+  <line x1="443" y1="376" x2="443" y2="416" stroke="#A63A2B" stroke-width="1.8" marker-end="url(#arrowAccent)"/>
+  <line x1="721" y1="376" x2="721" y2="416" stroke="#2A1C14" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="992" y1="376" x2="992" y2="416" stroke="#2A1C14" stroke-width="1.8" marker-end="url(#arrow)"/>
+
+  <!-- LAYER 3: Core Domain & Unified AI Router -->
+  <rect x="30" y="418" width="1340" height="148" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#2A1C14" stroke-opacity="0.16" stroke-width="1.2"/>
+  <rect x="44" y="430" width="330" height="22" rx="5" fill="#2A1C14"/>
+  <text x="56" y="445" fill="#F4EFE6" font-size="10.5" font-weight="700" font-family="Consolas, monospace">LAYER 3 · DOMAIN SERVICES &amp; UNIFIED AI ROUTER</text>
+
+  <rect x="48" y="464" width="262" height="86" rx="9" fill="#FBF8F3" stroke="#A63A2B" stroke-width="1.4" filter="url(#shadow)"/>
+  <text x="62" y="486" fill="#A63A2B" font-size="12.5" font-weight="700">ai_provider.py (Router)</text>
+  <text x="62" y="504" fill="#5C4634" font-size="10.5">local_embedded · ollama · gemini</text>
+  <text x="62" y="520" fill="#5C4634" font-size="10.5">Chunked Map-Reduce (&gt;28K chars)</text>
+  <text x="62" y="536" fill="#5C4634" font-size="10" font-family="Consolas, monospace">JSON Fence Recovery · Speaker Turns</text>
+
+  <rect x="326" y="464" width="256" height="86" rx="9" fill="#FBF8F3" stroke="#2A1C14" stroke-width="1.2"/>
+  <text x="340" y="486" fill="#2A1C14" font-size="12.5" font-weight="700">local_runtime.py</text>
+  <text x="340" y="504" fill="#5C4634" font-size="10.5">Lazy-Load + 5-min Idle Watchdog</text>
+  <text x="340" y="520" fill="#5C4634" font-size="10.5">≤6 GB VRAM Swap Guard · CPU Fallback</text>
+  <text x="340" y="536" fill="#5C4634" font-size="10" font-family="Consolas, monospace">GGML_VK_VISIBLE_DEVICES · No Window</text>
+
+  <rect x="598" y="464" width="234" height="86" rx="9" fill="#FBF8F3" stroke="#2A1C14" stroke-width="1.2"/>
+  <text x="612" y="486" fill="#2A1C14" font-size="12.5" font-weight="700">hardware_service.py</text>
+  <text x="612" y="504" fill="#5C4634" font-size="10.5">CPU · RAM (GlobalMemoryStatusEx)</text>
+  <text x="612" y="520" fill="#5C4634" font-size="10.5">Vulkan GPU Rank: Discrete &gt; iGPU</text>
+  <text x="612" y="536" fill="#5C4634" font-size="10" font-family="Consolas, monospace">Tiers: lite · balanced · high</text>
+
+  <rect x="848" y="464" width="246" height="86" rx="9" fill="#FBF8F3" stroke="#2A1C14" stroke-width="1.2"/>
+  <text x="862" y="486" fill="#2A1C14" font-size="12.5" font-weight="700">model_manager.py</text>
+  <text x="862" y="504" fill="#5C4634" font-size="10.5">7 Verified HF Models (LLM/Whisper)</text>
+  <text x="862" y="520" fill="#5C4634" font-size="10.5">HTTP Range Resume · 5x Auto-Retry</text>
+  <text x="862" y="536" fill="#5C4634" font-size="10" font-family="Consolas, monospace">Offline .gguf / .bin Manual Import</text>
+
+  <rect x="1110" y="464" width="242" height="86" rx="9" fill="#FBF8F3" stroke="#2A1C14" stroke-width="1.2"/>
+  <text x="1124" y="486" fill="#2A1C14" font-size="12.5" font-weight="700">Grounding &amp; Domain</text>
+  <text x="1124" y="504" fill="#5C4634" font-size="10.5">grounding.py (Quote Overlap ≥0.75)</text>
+  <text x="1124" y="520" fill="#5C4634" font-size="10.5">Owner/Deadline Ambiguity Guards</text>
+  <text x="1124" y="536" fill="#5C4634" font-size="10" font-family="Consolas, monospace">transcript_parser · export_service</text>
+
+  <!-- Connectors L3 -> L4 -->
+  <line x1="179" y1="550" x2="179" y2="594" stroke="#A63A2B" stroke-width="1.8" marker-end="url(#arrowAccent)"/>
+  <line x1="454" y1="550" x2="454" y2="594" stroke="#A63A2B" stroke-width="1.8" marker-end="url(#arrowAccent)"/>
+  <line x1="971" y1="550" x2="880" y2="594" stroke="#2A1C14" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+  <line x1="1231" y1="550" x2="1231" y2="594" stroke="#2A1C14" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+
+  <!-- LAYER 4: Compute Backends -->
+  <rect x="30" y="596" width="1340" height="136" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#2A1C14" stroke-opacity="0.16" stroke-width="1.2"/>
+  <rect x="44" y="608" width="290" height="22" rx="5" fill="#A63A2B"/>
+  <text x="56" y="623" fill="#FFFFFF" font-size="10.5" font-weight="700" font-family="Consolas, monospace">LAYER 4 · ON-DEVICE &amp; CLOUD AI ENGINES</text>
+
+  <rect x="48" y="640" width="330" height="78" rx="10" fill="#2A1C14" filter="url(#shadow)"/>
+  <text x="64" y="663" fill="#F4EFE6" font-size="13" font-weight="700">Embedded llama-server.exe (Vulkan)</text>
+  <text x="64" y="681" fill="#D5C8B8" font-size="10.5" font-family="Consolas, monospace">b13721 · --device Vulkan1 · 16K ctx</text>
+  <text x="64" y="698" fill="#EDAA92" font-size="10.5" font-family="Consolas, monospace">Flash-Attn ON · Q8 KV · 90% RTX 5060 GPU</text>
+
+  <rect x="394" y="640" width="330" height="78" rx="10" fill="#2A1C14" filter="url(#shadow)"/>
+  <text x="410" y="663" fill="#F4EFE6" font-size="13" font-weight="700">Embedded whisper-cli.exe (Vulkan)</text>
+  <text x="410" y="681" fill="#D5C8B8" font-size="10.5" font-family="Consolas, monospace">ggml-vulkan.dll (NV_coopmat2) + ffmpeg 9.1</text>
+  <text x="410" y="698" fill="#EDAA92" font-size="10.5" font-family="Consolas, monospace">60s audio in 23.7s (~2.5x RT) · CPU Fallback</text>
+
+  <rect x="740" y="640" width="290" height="78" rx="10" fill="#FBF8F3" stroke="#2A1C14" stroke-width="1.3" stroke-dasharray="6,3"/>
+  <text x="756" y="663" fill="#2A1C14" font-size="13" font-weight="700">Ollama Server (Optional)</text>
+  <text x="756" y="681" fill="#5C4634" font-size="10.5" font-family="Consolas, monospace">http://127.0.0.1:11434/api/chat</text>
+  <text x="756" y="698" fill="#5C4634" font-size="10.5">Auto-probe /api/tags · Not required</text>
+
+  <rect x="1046" y="640" width="306" height="78" rx="10" fill="#FBF8F3" stroke="#2A1C14" stroke-width="1.3" stroke-dasharray="6,3"/>
+  <text x="1062" y="663" fill="#2A1C14" font-size="13" font-weight="700">Cloud Gemini API (Optional)</text>
+  <text x="1062" y="681" fill="#5C4634" font-size="10.5" font-family="Consolas, monospace">gemini-3.5-flash → 3.5-flash-lite</text>
+  <text x="1062" y="698" fill="#5C4634" font-size="10.5">Spare API key failover · Inline bytes</text>
+
+  <!-- Connectors L4 -> L5 -->
+  <line x1="213" y1="718" x2="213" y2="762" stroke="#2A1C14" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="559" y1="718" x2="559" y2="762" stroke="#2A1C14" stroke-width="1.8" marker-end="url(#arrow)"/>
+  <line x1="780" y1="718" x2="780" y2="762" stroke="#A63A2B" stroke-width="1.6" marker-end="url(#arrowAccent)"/>
+
+  <!-- LAYER 5: Storage, Privacy & External Sync -->
+  <rect x="30" y="764" width="1340" height="126" rx="12" fill="#FFFFFF" fill-opacity="0.85" stroke="#2A1C14" stroke-opacity="0.16" stroke-width="1.2"/>
+  <rect x="44" y="776" width="320" height="22" rx="5" fill="#2A1C14"/>
+  <text x="56" y="791" fill="#F4EFE6" font-size="10.5" font-weight="700" font-family="Consolas, monospace">LAYER 5 · PERSISTENCE, PRIVACY &amp; EXPORTS</text>
+
+  <rect x="48" y="808" width="440" height="68" rx="9" fill="#FBF8F3" stroke="#2A1C14" stroke-width="1.3"/>
+  <text x="64" y="830" fill="#2A1C14" font-size="12.5" font-weight="700">%LOCALAPPDATA%\MiniMote (Desktop Store)</text>
+  <text x="64" y="848" fill="#5C4634" font-size="10.5" font-family="Consolas, monospace">minimote.db (SQLite WAL, 8 tables) · settings.json</text>
+  <text x="64" y="864" fill="#5C4634" font-size="10.5" font-family="Consolas, monospace">models/llm/*.gguf · models/whisper/*.bin · webview/ · logs/</text>
+
+  <rect x="504" y="808" width="400" height="68" rx="9" fill="#FDF3F1" stroke="#A63A2B" stroke-width="1.4"/>
+  <text x="520" y="830" fill="#A63A2B" font-size="12.5" font-weight="700">Scoped Ephemeral Temp Dir (Privacy)</text>
+  <text x="520" y="848" fill="#5C4634" font-size="10.5" font-family="Consolas, monospace">tempfile.mkdtemp(prefix="minimote_audio_")</text>
+  <text x="520" y="864" fill="#5C4634" font-size="10.5">Unconditionally deleted in finally block + audit log</text>
+
+  <rect x="920" y="808" width="432" height="68" rx="9" fill="#FBF8F3" stroke="#2A1C14" stroke-width="1.3"/>
+  <text x="936" y="830" fill="#2A1C14" font-size="12.5" font-weight="700">Exporters &amp; Google Calendar Sync</text>
+  <text x="936" y="848" fill="#5C4634" font-size="10.5" font-family="Consolas, monospace">todo_json · markdown · csv · ical (.ics) · webhook</text>
+  <text x="936" y="864" fill="#5C4634" font-size="10.5">Quick-Add Links &amp; OAuth Auto-Sync on approval</text>
+
+  <!-- Footer -->
+  <text x="34" y="918" fill="#6E5A49" font-size="11" font-family="Consolas, monospace">MiniMote-Local · Verified on AMD Ryzen 9 8940HX + NVIDIA GeForce RTX 5060 Laptop GPU (8 GB VRAM) · 46/46 pytest passing</text>
+  <text x="1366" y="918" fill="#6E5A49" font-size="11" text-anchor="end" font-family="Consolas, monospace">github.com/revanthbandaru54-arch/MiniMote-Local</text>
+</svg>

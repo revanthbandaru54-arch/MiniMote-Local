@@ -6,70 +6,60 @@ MiniMote provides a Warm Espresso web interface (`Landing`, `Dashboard`, `Analyz
 
 ## System Design
 
+![MiniMote-Local System Architecture](docs/diagrams/system-architecture.svg)
+
+For the full **System Design Dataflow Pipelines**, **ER Database Schema**, **WASAPI Dual-Channel sequence**, and **512 MB streaming lifecycle**, see **[docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md)** and [system-design-pipeline.svg](docs/diagrams/system-design-pipeline.svg).
+
 ```mermaid
 flowchart TB
-    subgraph Client["Client Surfaces"]
-        SPA["React 19 SPA (Warm Espresso UI)<br/>Landing · Dashboard · Analyze · Detail · Tasks · Sessions"]
-        Relation["Relation Live Mic Widget<br/>Web Speech API + MediaRecorder + Mic Level Meter"]
-        TTS["Summary Speech Synthesis<br/>Browser Web Speech TTS"]
-        Hotkey["Windows Hotkey Launcher<br/>Ctrl+Shift+M Win32 Daemon & CLI"]
+    subgraph Client["Client & Desktop Surfaces"]
+        Desktop["Windows Desktop Shell (MiniMote.exe)<br/>PyWebView WebView2 · System Tray · Ctrl+Shift+M Hotkey"]
+        WASAPI["Dual-Channel WASAPI Capture<br/>Mic ('You') + Loopback ('Remote') · RMS Gate"]
+        SPA["React 19 SPA (Warm Espresso UI)<br/>Dashboard · Analyze · Detail · Tasks · Sessions · Compute Modal"]
     end
 
-    subgraph API["FastAPI Server (Port 8000)"]
-        StaticSPA["Static SPA Host (frontend/dist at /)"]
-        CompatAPI["Frontend Compat API (/api/*)<br/>/health · /analyze · /transcribe · /followup"]
+    subgraph API["FastAPI Server (127.0.0.1:8765 / :8000)"]
+        LocalAPI["Local AI API (/api/local/*)<br/>status · settings · models · downloads · capture"]
+        CompatAPI["Compat & Streaming API (/api/*)<br/>POST /transcribe/upload (512 MB) · GET /meetings/sync · /analyze"]
         CoreAPI["Workspace API (/api/v1/*)<br/>meetings · intelligence · tasks · stream · exports"]
-        SecLog["security.py (Workspace & API Key)<br/>logging_config.py (PII-Redacted JSONL)"]
     end
 
-    subgraph Services["Core Domain & AI Services"]
-        Parser["transcript_parser.py<br/>JSON · AMI Text · Raw Tenglish"]
-        LiveSvc["live_stream_service.py<br/>WS & HTTP Chunk Ingestion"]
-        GemSvc["gemini_service.py<br/>gemini-3.5-flash -> gemini-3.5-flash-lite failover"]
-        Ground["grounding.py<br/>Quote Overlap · Owner/Deadline Ambiguity Guards"]
-        ExportSvc["export_service.py<br/>JSON · Markdown · CSV · iCal · Webhook"]
+    subgraph Router["Unified AI Router & Services"]
+        AI["ai_provider.py · local_runtime.py<br/>hardware_service.py · model_manager.py · grounding.py"]
     end
 
-    subgraph Storage["Persistence, Privacy & External Sync"]
-        DB[("SQLite WAL / Postgres<br/>8 Normalized SQLAlchemy Tables")]
-        TempAudio["Scoped Ephemeral Temp Dir<br/>Deleted in finally block"]
-        GCal["Google Calendar Sync<br/>Auto-Sync Links & .ics Export"]
-        OptASR["Optional Plug-in ASR/Diarizer<br/>Whisper HTTP + pyannote HTTP"]
+    subgraph Compute["On-Device Vulkan GPU/CPU & Optional Cloud"]
+        Llama["llama-server.exe (Vulkan b13721)<br/>16K ctx · Flash-Attn · Q8 KV · Chunking"]
+        Whisper["whisper-cli.exe (Vulkan NV_coopmat2)<br/>+ ffmpeg 9.1 · CPU Fallback"]
+        Opt["Optional: Ollama (:11434) · Cloud Gemini API"]
     end
 
+    subgraph Storage["Persistence & Privacy"]
+        DB[("SQLite WAL (8 Tables)<br/>%LOCALAPPDATA%\\MiniMote")]
+        TempAudio["Ephemeral Temp Dir (finally delete)"]
+        GCal["Google Calendar · .ics · CSV · MD · JSON · Webhook"]
+    end
+
+    Desktop --> SPA
+    WASAPI --> CoreAPI
+    SPA --> LocalAPI
     SPA --> CompatAPI
     SPA --> CoreAPI
-    SPA --> TTS
-    SPA --> GCal
-    Relation -->|"Live Speech + Audio Backup / Enter -> Editor"| CompatAPI
-    Hotkey -->|"WS /stream & HTTP /audio"| CoreAPI
-    StaticSPA -.->|"Serves built bundle"| SPA
-
-    CompatAPI --> SecLog
-    CoreAPI --> SecLog
-
-    CompatAPI --> GemSvc
-    CompatAPI --> Parser
+    LocalAPI --> AI
+    CompatAPI --> AI
+    CoreAPI --> AI
+    AI --> Llama
+    AI --> Whisper
+    AI -.-> Opt
     CompatAPI --> TempAudio
-
-    CoreAPI --> Parser
-    CoreAPI --> LiveSvc
-    CoreAPI --> GemSvc
-    CoreAPI --> ExportSvc
-
-    LiveSvc --> TempAudio
-    TempAudio --> GemSvc
-    TempAudio -.-> OptASR
-
-    GemSvc --> Ground
-    Ground --> DB
-    Parser --> DB
-    ExportSvc --> GCal
+    AI --> DB
+    DB --> GCal
 ```
 
 For the meeting lifecycle state machine and the `Relation` live mic sequence diagram, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Documentation & Engineering Justification Suite
+- [System Architecture & Design Diagrams](docs/SYSTEM_DESIGN.md) — Vector SVGs ([architecture](docs/diagrams/system-architecture.svg) · [pipelines](docs/diagrams/system-design-pipeline.svg)), Mermaid sequence diagrams, SQLite ER schema, and RTX 5060 runtime budget.
 - [Architecture Overview](docs/ARCHITECTURE.md) — Data flow, state machine, tenant scoping, grounding verifier, privacy lifecycle, and standalone Windows desktop Vulkan AI architecture.
 - [Tech Stack Justification](docs/TECH_STACK_JUSTIFICATION.md) — Library-by-library rationale, rejected alternatives, and trade-offs (cloud + desktop on-device AI).
 - [Architecture Decision Records (ADRs)](docs/adr/) — Numbered ADRs covering LLM/thinking levels, persistence, privacy logging, grounding/auditing, Win32 hotkey streaming, frontend, and [ADR 0007 (Standalone Desktop & Vulkan AI)](docs/adr/0007-standalone-windows-desktop-and-local-vulkan-ai.md).

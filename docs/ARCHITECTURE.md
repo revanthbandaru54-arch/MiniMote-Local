@@ -13,62 +13,76 @@ It enforces four core engineering invariants:
 
 ## 2. End-to-End System Design Diagram
 
+![MiniMote-Local System Architecture](diagrams/system-architecture.svg)
+
+See **[SYSTEM_DESIGN.md](SYSTEM_DESIGN.md)** for the full multi-lane dataflow pipeline SVG ([system-design-pipeline.svg](diagrams/system-design-pipeline.svg)), 512 MB streaming sequence, dual-channel WASAPI capture sequence, normalized SQLite ER diagram, and verified RTX 5060 runtime/memory budget.
+
 ```mermaid
 flowchart TB
-    subgraph Client["Client Surfaces"]
-        SPA["React 19 SPA (Warm Espresso UI)<br/>Landing · Dashboard · Analyze · Detail · Tasks · Sessions"]
-        Relation["Relation Live Mic Widget<br/>Web Speech API + MediaRecorder + Mic Level Meter"]
-        TTS["Summary Speech Synthesis<br/>Browser Web Speech TTS"]
-        Hotkey["Windows Hotkey Launcher<br/>Ctrl+Shift+M Win32 Daemon & CLI"]
+    subgraph Client["Client & Desktop Surfaces"]
+        Desktop["Windows Desktop Shell (MiniMote.exe)<br/>PyWebView WebView2 · System Tray · Ctrl+Shift+M Hotkey"]
+        WASAPI["Dual-Channel WASAPI Capture<br/>Mic ('You') + Loopback ('Remote') · RMS Gate"]
+        SPA["React 19 SPA (Warm Espresso UI)<br/>Dashboard · Analyze · Detail · Tasks · Sessions · Compute Modal"]
+        TTS["Summary Speech Synthesis (Web Speech TTS)"]
     end
 
-    subgraph API["FastAPI Server (Port 8000)"]
-        StaticSPA["Static SPA Host (frontend/dist at /)"]
-        CompatAPI["Frontend Compat API (/api/*)<br/>/health · /analyze · /transcribe · /followup"]
+    subgraph API["FastAPI Server (127.0.0.1:8765 / :8000)"]
+        StaticSPA["Static SPA Host (_MEIPASS / frontend/dist)"]
+        LocalAPI["Local AI API (/api/local/*)<br/>status · settings · models · downloads · capture"]
+        CompatAPI["Compat & Streaming API (/api/*)<br/>POST /transcribe/upload (512 MB) · GET /meetings/sync · /analyze"]
         CoreAPI["Workspace API (/api/v1/*)<br/>meetings · intelligence · tasks · stream · exports"]
         SecLog["security.py (Workspace & API Key)<br/>logging_config.py (PII-Redacted JSONL)"]
     end
 
-    subgraph Services["Core Domain & AI Services"]
+    subgraph Services["Core Domain & Unified AI Router"]
         Parser["transcript_parser.py<br/>JSON · AMI Text · Raw Tenglish"]
-        LiveSvc["live_stream_service.py<br/>WS & HTTP Chunk Ingestion"]
-        GemSvc["gemini_service.py<br/>gemini-3.5-flash -> gemini-3.5-flash-lite failover"]
+        LiveSvc["live_stream_service.py<br/>WS & HTTP Chunk Ingestion (speaker_label)"]
+        AIRouter["ai_provider.py<br/>Mode Router · Map-Reduce (&gt;28K chars) · Speaker Turns"]
+        LocalRT["local_runtime.py · hardware_service.py · model_manager.py"]
         Ground["grounding.py<br/>Quote Overlap · Owner/Deadline Ambiguity Guards"]
         ExportSvc["export_service.py<br/>JSON · Markdown · CSV · iCal · Webhook"]
+    end
+
+    subgraph Engines["Compute Backends"]
+        Llama["llama-server.exe (Vulkan b13721)<br/>16K ctx · Flash-Attn · Q8 KV"]
+        Whisper["whisper-cli.exe (Vulkan NV_coopmat2)<br/>+ ffmpeg 9.1 · CPU Fallback"]
+        Opt["Optional: Ollama (:11434) · Cloud Gemini"]
     end
 
     subgraph Storage["Persistence, Privacy & External Sync"]
         DB[("SQLite WAL / Postgres<br/>8 Normalized SQLAlchemy Tables")]
         TempAudio["Scoped Ephemeral Temp Dir<br/>Deleted in finally block"]
         GCal["Google Calendar Sync<br/>Auto-Sync Links & .ics Export"]
-        OptASR["Optional Plug-in ASR/Diarizer<br/>Whisper HTTP + pyannote HTTP"]
     end
 
+    Desktop --> SPA
+    WASAPI --> CoreAPI
+    SPA --> LocalAPI
     SPA --> CompatAPI
     SPA --> CoreAPI
     SPA --> TTS
     SPA --> GCal
-    Relation -->|"Live Speech + Audio Backup / Enter -> Editor"| CompatAPI
-    Hotkey -->|"WS /stream & HTTP /audio"| CoreAPI
-    StaticSPA -.->|"Serves built bundle"| SPA
+    StaticSPA -.-> SPA
 
+    LocalAPI --> SecLog
     CompatAPI --> SecLog
     CoreAPI --> SecLog
 
-    CompatAPI --> GemSvc
+    LocalAPI --> LocalRT
+    CompatAPI --> AIRouter
     CompatAPI --> Parser
     CompatAPI --> TempAudio
-
     CoreAPI --> Parser
     CoreAPI --> LiveSvc
-    CoreAPI --> GemSvc
+    CoreAPI --> AIRouter
     CoreAPI --> ExportSvc
-
     LiveSvc --> TempAudio
-    TempAudio --> GemSvc
-    TempAudio -.-> OptASR
-
-    GemSvc --> Ground
+    TempAudio --> AIRouter
+    AIRouter --> LocalRT
+    AIRouter -.-> Opt
+    LocalRT --> Llama
+    LocalRT --> Whisper
+    AIRouter --> Ground
     Ground --> DB
     Parser --> DB
     ExportSvc --> GCal
