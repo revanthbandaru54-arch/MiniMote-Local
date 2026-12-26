@@ -165,11 +165,50 @@ sequenceDiagram
 - **Global Shortcut Trigger (`app/launcher/hotkey_daemon.py` + `scripts/install_shortcut.ps1`)**:
   - Registers a Windows global hotkey (default `Ctrl+Shift+M`) via stdlib `ctypes` Win32 `RegisterHotKey` with no extra packages or admin privileges.
   - **1st press**: Ensures FastAPI `/health` is up (auto-starting Uvicorn locally if needed), creates a consented meeting, starts in-memory WAV chunking, and streams chunks live.
-  - **2nd press**: Stops capture cleanly, runs `gemini-3.5-flash` (with automatic `gemini-3.5-flash-lite` failover) summarization, and prints executive summary + draft tasks.
+  - **2nd press**: Stops capture cleanly, runs active AI provider (`local_embedded` / `ollama` / `gemini`) summarization, and prints executive summary + draft tasks.
 - **Live Meeting Mode**:
-  - Browser **`Relation` Live Mic Pill**: Web Speech API live transcription + parallel `MediaRecorder` backup + Web Audio level meter; press `Enter` to merge and open the Transcript Editor automatically.
+  - Browser **`Relation` Live Mic Pill**: Web Speech API live transcription + parallel `MediaRecorder` backup + Web Audio level meter (or **Desktop Call Capture (`Mic + System Audio`)** in the desktop app); press `Enter` to merge and open the Transcript Editor automatically.
   - `WS /api/v1/meetings/{id}/stream` (full-duplex binary chunks + `ping`/`stop` control JSON with optional `auto_summarize`).
-  - `POST /api/v1/meetings/{id}/stream/chunk` (stateless multipart chunk endpoint).
+  - `POST /api/v1/meetings/{id}/stream/chunk` (stateless multipart chunk endpoint with optional `speaker_label` hint for dual-channel `You` / `Remote` streams).
   - Every chunk is deleted in `finally` immediately after ASR + diarization, and new segments append into a new immutable `TranscriptRevision` (`source_type="live_stream"`).
 - **Recorded Meeting Mode**:
-  - `POST /api/v1/meetings/{id}/audio`, `POST /api/transcribe`, or CLI `python -m app.launcher.cli record --file <path> --consent --summarize`.
+  - Streaming multipart `POST /api/transcribe/upload` (up to **512 MB**), `POST /api/v1/meetings/{id}/audio` (up to **512 MB**), legacy base64 `POST /api/transcribe`, or CLI `python -m app.launcher.cli record --file <path> --consent --summarize`.
+
+---
+
+## 9. Standalone Windows Desktop & On-Device Vulkan AI Architecture
+When running via `MiniMote.exe` (`MINIMOTE_DESKTOP=1` / PyInstaller frozen), MiniMote operates as a fully self-contained Windows desktop application storing user data in `%LOCALAPPDATA%\MiniMote` (`minimote.db`, `settings.json`, `models/`, `logs/desktop.log`, `webview/`):
+
+```mermaid
+flowchart TB
+    subgraph Shell["Windows Desktop Shell (PyWebView + PyInstaller)"]
+        WV["Edge WebView2 Window<br/>Warm Espresso React 19 SPA"]
+        Tray["System Tray (pystray)<br/>Start/Stop · Mode · Unload VRAM · Quit"]
+        Hotkey["Win32 Global Hotkey (Ctrl+Shift+M)"]
+        WASAPI["Dual-Channel WASAPI Capture<br/>Mic ('You') + Loopback ('Remote')"]
+    end
+
+    subgraph Backend["Embedded FastAPI (127.0.0.1:8765)"]
+        LocalAPI["Local AI API (/api/local/*)<br/>status · settings · models · downloads · capture"]
+        SyncAPI["Compat & Streaming API (/api/*)<br/>/transcribe/upload (512 MB) · /meetings/sync"]
+        Router["ai_provider.py<br/>local_embedded · ollama · gemini · auto"]
+    end
+
+    subgraph Engines["Embedded Native Vulkan Binaries (bin/)"]
+        Llama["llama-server.exe (Vulkan b13721)<br/>--device Vulkan<N> · 16K ctx · Flash Attn · Q8 KV"]
+        Whisper["whisper-cli.exe (Vulkan NV_coopmat2)<br/>GGML_VK_VISIBLE_DEVICES=<N> · ffmpeg 9.1"]
+    end
+
+    WV --> LocalAPI
+    WV --> SyncAPI
+    Tray --> Hotkey
+    Hotkey --> WASAPI
+    WASAPI -->|"Labeled WAV Chunks"| SyncAPI
+    SyncAPI --> Router
+    Router -->|"On-Device"| Llama
+    Router -->|"On-Device"| Whisper
+```
+
+- **Discrete-GPU Pinning**: `hardware_service.py` enumerates Vulkan devices and ranks discrete NVIDIA/AMD/Intel Arc GPUs ahead of integrated GPUs (`Vulkan1` RTX 5060 over `Vulkan0` AMD Radeon 610M).
+- **Resumable Model Manager**: `model_manager.py` downloads GGUF/ggml weights with HTTP `Range` resume, 5-attempt automatic retry on transient disconnects, and offline file import.
+- **VRAM Watchdog & Chunking**: `local_runtime.py` lazy-loads models, auto-unloads after 5 min idle, swaps engines on ≤ 6 GB GPUs, and `ai_provider.py` chunks transcripts > 28,000 chars cleanly into map-reduce passes. See [ADR 0007](adr/0007-standalone-windows-desktop-and-local-vulkan-ai.md).

@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
+import sys
 import time
 import uuid
 
@@ -11,17 +12,19 @@ from fastapi.staticfiles import StaticFiles
 # config.py reads os.environ first and live-reads repo-root .env via dotenv_values
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 
-from app.config import get_settings  # noqa: E402
+from app.config import get_settings, is_desktop_mode  # noqa: E402
 from app.database import init_db  # noqa: E402
 from app.logging_config import configure_logging, log_app_event  # noqa: E402
 from app.routes import (  # noqa: E402
     health,
     intelligence,
+    local_ai,
     meetmind_compat,
     meetings,
     stream,
     tasks,
 )
+from app.services.local_runtime import local_runtime  # noqa: E402
 
 
 @asynccontextmanager
@@ -34,11 +37,15 @@ async def lifespan(_app: FastAPI):
         metadata={
             "model": settings.gemini_model,
             "gemini_configured": settings.gemini_configured,
+            "desktop_mode": is_desktop_mode(),
             "thinking_extraction": settings.gemini_thinking_extraction,
             "delete_audio_after_processing": settings.delete_audio_after_processing,
         },
     )
-    yield
+    try:
+        yield
+    finally:
+        local_runtime.shutdown_all()
 
 
 app = FastAPI(
@@ -85,14 +92,21 @@ async def privacy_safe_request_logger(request: Request, call_next):
 
 # Register API routers BEFORE SPA catch-all route
 app.include_router(health.router)
+app.include_router(local_ai.router)
 app.include_router(meetmind_compat.router)
 app.include_router(meetings.router)
 app.include_router(stream.router)
 app.include_router(intelligence.router)
 app.include_router(tasks.router)
 
-# Serve built React frontend directly on http://127.0.0.1:8000 for single-URL browser launch
-_FRONTEND_DIST = _REPO_ROOT / "frontend" / "dist"
+# Serve built React frontend directly (handles PyInstaller frozen _MEIPASS too)
+_meipass = getattr(sys, "_MEIPASS", None)
+if _meipass and (Path(_meipass) / "frontend" / "dist").is_dir():
+    _FRONTEND_DIST = Path(_meipass) / "frontend" / "dist"
+elif getattr(sys, "frozen", False) and (Path(sys.executable).resolve().parent / "frontend" / "dist").is_dir():
+    _FRONTEND_DIST = Path(sys.executable).resolve().parent / "frontend" / "dist"
+else:
+    _FRONTEND_DIST = _REPO_ROOT / "frontend" / "dist"
 _RESERVED_PREFIXES = ("api/", "health", "docs", "openapi.json", "redoc")
 
 if (_FRONTEND_DIST / "assets").is_dir():

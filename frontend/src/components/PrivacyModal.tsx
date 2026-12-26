@@ -5,6 +5,8 @@ interface PrivacyModalProps {
   open: boolean;
   meetingCount: number;
   geminiConfigured: boolean | null;
+  computeMode?: string;
+  onOpenComputeSettings?: () => void;
   onClose: () => void;
   onResetDemo: () => void;
   onClearAll: () => void;
@@ -14,6 +16,8 @@ export function PrivacyModal({
   open,
   meetingCount,
   geminiConfigured,
+  computeMode,
+  onOpenComputeSettings,
   onClose,
   onResetDemo,
   onClearAll,
@@ -86,16 +90,33 @@ export function PrivacyModal({
           <div className="flex items-start gap-3 pb-4 border-b border-black/8">
             <Lock className="w-4 h-4 mt-1 shrink-0 text-[#2A1C14]" />
             <div>
-              <p className="font-medium text-[#2A1C14]">Transient server-side AI processing</p>
-              <p className="text-neutral-600 mt-0.5">
-                When you run live analysis or follow-up generation, transcript text is
-                sent through this app&apos;s FastAPI backend (<span className="font-mono text-xs">gemini-3.5-flash</span> with <span className="font-mono text-xs">gemini-3.5-flash-lite</span> fallback) with ephemeral audio cleanup and redacted structured logs.{' '}
-                {geminiConfigured === true
-                  ? 'Live AI endpoint is configured.'
-                  : geminiConfigured === false
-                  ? 'Server AI key is not yet set; local demo analysis & sample inspection remain available.'
-                  : ''}
+              <p className="font-medium text-[#2A1C14]">
+                {computeMode === 'local_embedded' || computeMode === 'ollama'
+                  ? '100% On-Device AI processing active'
+                  : 'Transient server-side AI processing'}
               </p>
+              <p className="text-neutral-600 mt-0.5">
+                {computeMode === 'local_embedded' || computeMode === 'ollama'
+                  ? 'Audio transcription and meeting analysis run directly on your local CPU/GPU. No audio or transcript leaves this PC.'
+                  : <>When you run live analysis or follow-up generation, transcript text is sent through this app&apos;s FastAPI backend (<span className="font-mono text-xs">gemini-3.5-flash</span> with <span className="font-mono text-xs">gemini-3.5-flash-lite</span> fallback) with ephemeral audio cleanup and redacted structured logs.{' '}
+                    {geminiConfigured === true
+                      ? 'Live AI endpoint is configured.'
+                      : geminiConfigured === false
+                      ? 'Server AI key is not yet set; local demo analysis & sample inspection remain available.'
+                      : ''}</>}
+              </p>
+              {onOpenComputeSettings && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenComputeSettings();
+                  }}
+                  className="mt-2 px-3 py-1 rounded-lg border border-black/15 bg-white/80 hover:bg-white font-mono text-[11px] text-[#2A1C14] cursor-pointer"
+                >
+                  Open Compute &amp; Model Manager
+                </button>
+              )}
             </div>
           </div>
 

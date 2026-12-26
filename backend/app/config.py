@@ -1,11 +1,164 @@
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
+import sys
+import tempfile
+from typing import Any
 
 from dotenv import dotenv_values
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _DOTENV_PATH = _REPO_ROOT / ".env"
+
+_VALID_COMPUTE_MODES = {"local_embedded", "ollama", "gemini", "auto"}
+_VALID_GPU_BACKENDS = {"auto", "vulkan", "cpu"}
+_VALID_CAPTURE_SOURCES = {"mic_and_system", "mic_only"}
+
+
+def is_desktop_mode() -> bool:
+    return os.environ.get("MINIMOTE_DESKTOP") == "1" or bool(
+        getattr(sys, "frozen", False)
+    )
+
+
+def get_app_data_dir() -> Path:
+    if is_desktop_mode():
+        override = os.environ.get("MINIMOTE_DATA_DIR", "").strip()
+        base = (
+            Path(override)
+            if override
+            else Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "MiniMote"
+        )
+        base.mkdir(parents=True, exist_ok=True)
+        return base
+    return _REPO_ROOT
+
+
+def get_bundled_bin_dir() -> Path:
+    override = os.environ.get("MINIMOTE_BIN_DIR", "").strip()
+    if override:
+        return Path(override)
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidate = Path(meipass) / "bin"
+        if candidate.exists():
+            return candidate
+    if getattr(sys, "frozen", False):
+        exe_bin = Path(sys.executable).resolve().parent / "bin"
+        if exe_bin.exists():
+            return exe_bin
+    return _REPO_ROOT / "desktop" / "bin"
+
+
+def get_models_dir() -> Path:
+    override = os.environ.get("MINIMOTE_MODELS_DIR", "").strip()
+    base = Path(override) if override else get_app_data_dir() / "models"
+    (base / "llm").mkdir(parents=True, exist_ok=True)
+    (base / "whisper").mkdir(parents=True, exist_ok=True)
+    return base
+
+
+def _desktop_settings_path() -> Path:
+    return get_app_data_dir() / "settings.json"
+
+
+def _default_desktop_settings() -> dict[str, Any]:
+    return {
+        "compute_mode": "local_embedded" if is_desktop_mode() else "gemini",
+        "active_llm_model_id": None,
+        "active_whisper_model_id": None,
+        "gpu_backend": "auto",
+        "idle_unload_seconds": 300,
+        "vram_swap_threshold_mb": 6144,
+        "ollama_base_url": "http://127.0.0.1:11434",
+        "ollama_model": "qwen2.5:7b",
+        "local_diarization_enabled": True,
+        "capture_source": "mic_and_system",
+        "start_with_windows": False,
+    }
+
+
+def _normalize_desktop_settings(raw: dict[str, Any]) -> dict[str, Any]:
+    data = _default_desktop_settings()
+    if not isinstance(raw, dict):
+        return data
+
+    mode = str(raw.get("compute_mode") or data["compute_mode"]).strip().lower()
+    if mode in _VALID_COMPUTE_MODES:
+        data["compute_mode"] = mode
+
+    for key in ("active_llm_model_id", "active_whisper_model_id"):
+        if key in raw:
+            val = raw[key]
+            data[key] = str(val).strip() if val else None
+
+    gpu = str(raw.get("gpu_backend") or data["gpu_backend"]).strip().lower()
+    if gpu in _VALID_GPU_BACKENDS:
+        data["gpu_backend"] = gpu
+
+    if "idle_unload_seconds" in raw:
+        try:
+            data["idle_unload_seconds"] = max(0, int(raw["idle_unload_seconds"]))
+        except (TypeError, ValueError):
+            pass
+
+    if "vram_swap_threshold_mb" in raw:
+        try:
+            data["vram_swap_threshold_mb"] = max(0, int(raw["vram_swap_threshold_mb"]))
+        except (TypeError, ValueError):
+            pass
+
+    if "ollama_base_url" in raw and raw["ollama_base_url"]:
+        data["ollama_base_url"] = str(raw["ollama_base_url"]).strip().rstrip("/")
+
+    if "ollama_model" in raw and raw["ollama_model"]:
+        data["ollama_model"] = str(raw["ollama_model"]).strip()
+
+    if "local_diarization_enabled" in raw:
+        data["local_diarization_enabled"] = bool(raw["local_diarization_enabled"])
+
+    cap = str(raw.get("capture_source") or data["capture_source"]).strip().lower()
+    if cap in _VALID_CAPTURE_SOURCES:
+        data["capture_source"] = cap
+
+    if "start_with_windows" in raw:
+        data["start_with_windows"] = bool(raw["start_with_windows"])
+
+    return data
+
+
+def load_desktop_settings() -> dict[str, Any]:
+    path = _desktop_settings_path()
+    if not path.is_file():
+        return _default_desktop_settings()
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return _normalize_desktop_settings(raw)
+    except Exception:
+        return _default_desktop_settings()
+
+
+def save_desktop_settings(patch: dict[str, Any]) -> dict[str, Any]:
+    current = load_desktop_settings()
+    merged = {**current, **(patch or {})}
+    normalized = _normalize_desktop_settings(merged)
+    target = _desktop_settings_path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(
+        prefix="settings_", suffix=".tmp", dir=str(target.parent)
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            json.dump(normalized, fh, indent=2)
+        os.replace(tmp_name, target)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+    return normalized
 
 
 def _parse_bool(value: str | None, default: bool) -> bool:
@@ -93,8 +246,24 @@ def get_settings() -> Settings:
         cors_origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
 
     is_vercel = bool(os.environ.get("VERCEL"))
-    default_db_url = "sqlite:////tmp/minimote.db" if is_vercel else "sqlite:///./minimote.db"
-    default_log_dir = "/tmp/minimote_logs" if is_vercel else "./logs"
+    if is_vercel:
+        default_db_url = "sqlite:////tmp/minimote.db"
+        default_log_dir = "/tmp/minimote_logs"
+        db_url = _read_env("DATABASE_URL", default_db_url).strip() or default_db_url
+        log_dir = _read_env("LOG_DIR", default_log_dir).strip() or default_log_dir
+    elif is_desktop_mode():
+        data_dir = get_app_data_dir()
+        db_file = (data_dir / "minimote.db").as_posix()
+        default_db_url = f"sqlite:///{db_file}"
+        default_log_dir = str(data_dir / "logs")
+        # In desktop mode only explicit process env overrides %LOCALAPPDATA%\MiniMote (never repo-root .env)
+        db_url = os.environ.get("DATABASE_URL", "").strip() or default_db_url
+        log_dir = os.environ.get("LOG_DIR", "").strip() or default_log_dir
+    else:
+        default_db_url = "sqlite:///./minimote.db"
+        default_log_dir = "./logs"
+        db_url = _read_env("DATABASE_URL", default_db_url).strip() or default_db_url
+        log_dir = _read_env("LOG_DIR", default_log_dir).strip() or default_log_dir
 
     gemini_key = _read_env("GEMINI_API_KEY", "").strip()
     gemini_spare_key = _read_env("GEMINI_SPARE_API_KEY", "").strip()
@@ -113,8 +282,7 @@ def get_settings() -> Settings:
         gemini_thinking_fast=(
             _read_env("GEMINI_THINKING_FAST", "low").strip().lower() or "low"
         ),
-        database_url=_read_env("DATABASE_URL", default_db_url).strip()
-        or default_db_url,
+        database_url=db_url,
         api_key=_read_env("API_KEY", "").strip() or None,
         cors_origins=cors_origins,
         stt_provider=(_read_env("STT_PROVIDER", "gemini").strip().lower() or "gemini"),
@@ -126,7 +294,7 @@ def get_settings() -> Settings:
         delete_audio_after_processing=_parse_bool(
             _read_env("DELETE_AUDIO_AFTER_PROCESSING"), True
         ),
-        log_dir=_read_env("LOG_DIR", default_log_dir).strip() or default_log_dir,
+        log_dir=log_dir,
         hotkey_combo=(
             _read_env("HOTKEY_COMBO", "ctrl+shift+m").strip().lower() or "ctrl+shift+m"
         ),

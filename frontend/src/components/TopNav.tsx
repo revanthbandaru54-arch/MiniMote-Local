@@ -6,6 +6,8 @@ interface TopNavProps {
   currentView: AppView;
   onNavigate: (view: AppView) => void;
   onOpenPrivacy: () => void;
+  computeLabel?: string;
+  onOpenComputeSettings?: () => void;
   isScrolled?: boolean;
   scrollProgress?: number;
 }
@@ -21,6 +23,8 @@ export function TopNav({
   currentView,
   onNavigate,
   onOpenPrivacy,
+  computeLabel,
+  onOpenComputeSettings,
   isScrolled = false,
   scrollProgress = 0,
 }: TopNavProps) {
@@ -84,8 +88,18 @@ export function TopNav({
           })}
         </nav>
 
-        {/* Zone 3: 1 primary action */}
-        <div className="hidden md:flex items-center shrink-0">
+        {/* Zone 3: Compute status pill + 1 primary action */}
+        <div className="hidden md:flex items-center gap-2 shrink-0">
+          {onOpenComputeSettings && (
+            <button
+              type="button"
+              onClick={onOpenComputeSettings}
+              className="px-2.5 py-1.5 rounded-lg border border-black/15 bg-white/75 hover:bg-white text-[#2A1C14] text-[10px] font-mono tracking-wider transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Open Compute, GPU & Model Manager"
+            >
+              {computeLabel || 'COMPUTE'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => handleSelect('analyze')}

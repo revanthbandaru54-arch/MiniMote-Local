@@ -23,7 +23,7 @@ interface BrowserSpeechInstance {
   stop: () => void;
 }
 
-type RelationMode = 'hybrid' | 'gemini_audio';
+type RelationMode = 'hybrid' | 'gemini_audio' | 'desktop_call';
 
 function getSpeechCtor(): (new () => BrowserSpeechInstance) | null {
   const w = window as unknown as Record<string, unknown>;
@@ -53,18 +53,26 @@ async function blobToBase64(blob: Blob): Promise<string> {
 }
 
 interface RelationMicWidgetProps {
+  desktopMode?: boolean;
+  computeMode?: string;
+  captureAvailable?: boolean;
   onCommitToEditor: (transcriptText: string) => void;
+  onMeetingsChanged?: () => void;
   onToast: (message: string) => void;
 }
 
 export function RelationMicWidget({
+  desktopMode = false,
+  computeMode = 'gemini',
+  captureAvailable = false,
   onCommitToEditor,
+  onMeetingsChanged,
   onToast,
 }: RelationMicWidgetProps) {
   const [isListening, setIsListening] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [mode, setMode] = useState<RelationMode>(() =>
-    getSpeechCtor() ? 'hybrid' : 'gemini_audio'
+    desktopMode ? 'gemini_audio' : getSpeechCtor() ? 'hybrid' : 'gemini_audio'
   );
   const [lines, setLines] = useState<string[]>([]);
   const [interimText, setInterimText] = useState('');
@@ -94,6 +102,17 @@ export function RelationMicWidget({
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
+
+  useEffect(() => {
+    if (desktopMode && mode === 'hybrid') {
+      setMode(captureAvailable ? 'desktop_call' : 'gemini_audio');
+    }
+  }, [desktopMode, captureAvailable, mode]);
+
+  const activeEngineLabel =
+    computeMode === 'local_embedded' || computeMode === 'ollama'
+      ? 'LOCAL WHISPER'
+      : 'GEMINI 3.5 FLASH';
 
   const stopMeter = useCallback(() => {
     if (rafRef.current !== null) {
@@ -169,6 +188,7 @@ export function RelationMicWidget({
         const overrideKey = sessionStorage.getItem('minimote-gemini-key')?.trim();
         const overrideModel = sessionStorage.getItem('minimote-gemini-model')?.trim();
         const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (computeMode) headers['X-Compute-Mode'] = computeMode;
         if (overrideKey) headers['X-Gemini-Api-Key'] = overrideKey;
         if (overrideModel) headers['X-Gemini-Model'] = overrideModel;
 
@@ -202,6 +222,26 @@ export function RelationMicWidget({
   );
 
   const commitAndOpenEditor = useCallback(async () => {
+    if (modeRef.current === 'desktop_call') {
+      setIsListening(false);
+      setIsTranscribing(true);
+      if (timerRef.current !== null) {
+        window.clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+      try {
+        await fetch('/api/local/capture/stop?auto_summarize=true', { method: 'POST' });
+        onMeetingsChanged?.();
+        onToast('Desktop call capture stopped & summarized into Dashboard.');
+      } catch {
+        onToast('Failed to stop desktop call capture.');
+      } finally {
+        setIsTranscribing(false);
+        setSeconds(0);
+      }
+      return;
+    }
+
     const finalParts = [...linesRef.current];
     const trailing = interimRef.current.trim();
     if (trailing) {
@@ -262,6 +302,28 @@ export function RelationMicWidget({
   }, []);
 
   const startListening = useCallback(async () => {
+    if (mode === 'desktop_call') {
+      try {
+        const res = await fetch('/api/local/capture/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: `Live Desktop Call` }),
+        });
+        if (!res.ok) {
+          onToast('Desktop call capture unavailable — try Local Audio mode.');
+          return;
+        }
+        isListeningRef.current = true;
+        setIsListening(true);
+        setSeconds(0);
+        timerRef.current = window.setInterval(() => setSeconds((s) => s + 1), 1000);
+        onToast('Capturing Mic (You) + System Audio (Remote) via WASAPI.');
+      } catch {
+        onToast('Could not start desktop WASAPI capture.');
+      }
+      return;
+    }
+
     if (!navigator.mediaDevices?.getUserMedia) {
       onToast('Microphone API unavailable in this browser.');
       return;
@@ -365,6 +427,9 @@ export function RelationMicWidget({
   }, [lang, mode, onToast, startMeter, stopHardware]);
 
   const cancelListening = async () => {
+    if (modeRef.current === 'desktop_call') {
+      await fetch('/api/local/capture/stop?auto_summarize=false', { method: 'POST' }).catch(() => {});
+    }
     await stopHardware();
     linesRef.current = [];
     interimRef.current = '';
@@ -416,7 +481,7 @@ export function RelationMicWidget({
               )}
               <span className="font-mono text-[11px] font-semibold tracking-wider text-[#1E130D]">
                 {isTranscribing
-                  ? 'TRANSCRIBING · GEMINI 3.5 FLASH'
+                  ? `TRANSCRIBING · ${activeEngineLabel}`
                   : `RELATION LIVE · ${formatTimer(seconds)}`}
               </span>
             </div>
@@ -470,18 +535,25 @@ export function RelationMicWidget({
               className="h-8 px-1.5 rounded-lg bg-white/85 border border-black/12 text-[10px] font-mono text-[#1E130D]"
             >
               <option value="hybrid">Live+Backup</option>
-              <option value="gemini_audio">Gemini 3.5</option>
+              <option value="gemini_audio">
+                {computeMode === 'local_embedded' || computeMode === 'ollama' ? 'Local Whisper' : 'Gemini 3.5'}
+              </option>
+              {captureAvailable && <option value="desktop_call">Mic+System</option>}
             </select>
           </div>
 
           <div className="mt-2.5 max-h-36 overflow-y-auto rounded-xl bg-black/[0.04] p-2.5 space-y-1.5 text-xs text-[#1E130D] leading-relaxed">
             {isTranscribing ? (
               <p className="font-mono text-[11px] text-neutral-600">
-                Processing audio with Gemini 3.5 Flash &amp; deleting raw audio…
+                Processing audio with {activeEngineLabel} &amp; deleting raw audio…
+              </p>
+            ) : mode === 'desktop_call' ? (
+              <p className="font-mono text-[11px] text-neutral-600">
+                Recording <strong>You (Mic)</strong> + <strong>Remote (System Audio)</strong> locally. Press <strong>Enter</strong> to stop &amp; summarize to Dashboard.
               </p>
             ) : mode === 'gemini_audio' ? (
               <p className="font-mono text-[11px] text-neutral-600">
-                Recording high-accuracy audio for Gemini 3.5 Flash (great for Telugu-English). Press <strong>Enter</strong> to transcribe &amp; open editor.
+                Recording high-accuracy audio for {activeEngineLabel} (great for Telugu-English). Press <strong>Enter</strong> to transcribe &amp; open editor.
               </p>
             ) : lines.length === 0 && !interimText ? (
               <p className="font-mono text-[11px] text-neutral-500">

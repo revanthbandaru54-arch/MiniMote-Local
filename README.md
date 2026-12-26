@@ -70,10 +70,29 @@ flowchart TB
 For the meeting lifecycle state machine and the `Relation` live mic sequence diagram, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Documentation & Engineering Justification Suite
-- [Architecture Overview](docs/ARCHITECTURE.md) — Data flow, state machine, tenant scoping, grounding verifier, and privacy lifecycle.
-- [Tech Stack Justification](docs/TECH_STACK_JUSTIFICATION.md) — Library-by-library rationale, rejected alternatives, and trade-offs.
-- [Architecture Decision Records (ADRs)](docs/adr/) — Numbered ADRs covering LLM/thinking levels, persistence, privacy logging, and grounding/auditing.
-- [Build Log](docs/BUILD_LOG.md) — Chronological implementation, installed versions, SDK checks, and verification results.
+- [Architecture Overview](docs/ARCHITECTURE.md) — Data flow, state machine, tenant scoping, grounding verifier, privacy lifecycle, and standalone Windows desktop Vulkan AI architecture.
+- [Tech Stack Justification](docs/TECH_STACK_JUSTIFICATION.md) — Library-by-library rationale, rejected alternatives, and trade-offs (cloud + desktop on-device AI).
+- [Architecture Decision Records (ADRs)](docs/adr/) — Numbered ADRs covering LLM/thinking levels, persistence, privacy logging, grounding/auditing, Win32 hotkey streaming, frontend, and [ADR 0007 (Standalone Desktop & Vulkan AI)](docs/adr/0007-standalone-windows-desktop-and-local-vulkan-ai.md).
+- [Build Log](docs/BUILD_LOG.md) — Chronological implementation, installed versions, SDK checks, production bug fixes, RTX 5060 benchmarks, and verification results.
+
+## Standalone Windows Desktop App (`.exe` / On-Device CPU & GPU)
+MiniMote ships as a self-contained Windows 10/11 installer (**`MiniMote-Setup.exe`**, ~134 MB) — **no Ollama or external AI runtime required**:
+- **Embedded Universal GPU Acceleration**: Bundles Vulkan **`llama.cpp`** (`b13721`), Vulkan **`whisper.cpp`** (`ggml-vulkan.dll` with `NV_coopmat2` tensor-core support), and static **`ffmpeg 9.1`**, automatically pinning discrete GPUs (`--device Vulkan<N>` / `GGML_VK_VISIBLE_DEVICES=<N>`) with automatic CPU fallback.
+- **Hybrid Provider Switching**: Toggle between **On-Device (Local)**, **Ollama (optional)**, and **Cloud (Gemini API)** directly from the header pill (`LOCAL · GPU`).
+- **In-App Model Manager**: Hardware-tiered presets (**Lite** / **Balanced** / **High**) with English + Telugu/Tenglish coverage, HTTP `Range` resumable downloads with automatic retry, and offline `.gguf` / `.bin` import.
+- **Desktop-Native Capture & Tray**: System tray icon, **`Ctrl+Shift+M`** global hotkey, dual-channel **Mic (`You`) + WASAPI Loopback (`Remote`)** call capture, optional Start with Windows, and SQLite ↔ Dashboard sync (`%LOCALAPPDATA%\MiniMote`).
+- **512 MB Streaming Media Uploads**: Memory-safe chunked multipart uploads (`POST /api/transcribe/upload`) plus `--ctx-size 16384 --flash-attn on -ctk q8_0 -ctv q8_0` and automatic map-reduce chunking for 500+ segment transcripts.
+
+**Build the Windows Installer from source**:
+```powershell
+powershell -ExecutionPolicy Bypass -File desktop\scripts\build_windows_installer.ps1
+# Outputs: dist\MiniMote\MiniMote.exe and dist\installer\MiniMote-Setup.exe
+```
+
+**Verified RTX 5060 Laptop GPU Benchmarks** (`Qwen2.5-7B-Instruct-Q4_K_M` + `whisper-large-v3-turbo-q5_0`):
+- Vulkan Whisper (60s audio): **`23.71s`** (~2.5× faster than real time; `573.4 MB` loaded in VRAM).
+- Vulkan LLM (550-segment long transcript, chunked): **`61.70s`** at **`90%` GPU utilization** (`7,548 / 8,151 MiB` VRAM).
+- Automated backend tests: **`46 / 46 passed`** (`pytest`).
 
 ## Sample Payloads
 - `samples/tenglish_meeting.json` — Mixed Telugu-English (Tenglish) meeting transcript.

@@ -46,7 +46,7 @@ from app.schemas import (
     TranscriptSegmentOut,
 )
 from app.security import RequestContext
-from app.services import gemini_service, grounding, transcript_parser
+from app.services import ai_provider, gemini_service, grounding, transcript_parser
 
 ALLOWED_AUDIO_MIME = {
     ".wav": "audio/wav",
@@ -55,7 +55,7 @@ ALLOWED_AUDIO_MIME = {
     ".webm": "audio/webm",
     ".ogg": "audio/ogg",
 }
-MAX_AUDIO_BYTES = 20 * 1024 * 1024
+MAX_AUDIO_BYTES = 512 * 1024 * 1024  # 512 MB
 
 
 def _utcnow() -> datetime:
@@ -528,7 +528,7 @@ async def ingest_audio_upload(
                 if total_bytes > MAX_AUDIO_BYTES:
                     raise HTTPException(
                         status_code=413,
-                        detail="Audio file exceeds 20 MB limit.",
+                        detail="Audio file exceeds 512 MB limit.",
                     )
                 out_file.write(chunk)
 
@@ -547,13 +547,8 @@ async def ingest_audio_upload(
         )
         db.commit()
 
-        asr_kwargs: dict[str, str] = {}
-        if ctx.gemini_api_key_override:
-            asr_kwargs["api_key_override"] = ctx.gemini_api_key_override
-        if ctx.gemini_model_override:
-            asr_kwargs["model_override"] = ctx.gemini_model_override
-        segments = gemini_service.transcribe_and_diarize_audio(
-            temp_audio_path, mime_type, **asr_kwargs
+        segments = ai_provider.transcribe_and_diarize_audio(
+            temp_audio_path, mime_type, ctx=ctx
         )
         revision = _save_new_revision(
             db,
@@ -829,15 +824,12 @@ def summarize_meeting(
 
     try:
         if offline_demo:
-            analysis, meta = gemini_service.analyze_transcript_offline_demo(seg_inputs)
+            analysis, meta = ai_provider.analyze_transcript(
+                seg_inputs, thinking_level=thinking_level, ctx=ctx, offline_demo=True
+            )
         else:
-            llm_kwargs: dict[str, str] = {}
-            if ctx.gemini_api_key_override:
-                llm_kwargs["api_key_override"] = ctx.gemini_api_key_override
-            if ctx.gemini_model_override:
-                llm_kwargs["model_override"] = ctx.gemini_model_override
-            analysis, meta = gemini_service.analyze_transcript_with_gemini(
-                seg_inputs, thinking_level=thinking_level, **llm_kwargs
+            analysis, meta = ai_provider.analyze_transcript(
+                seg_inputs, thinking_level=thinking_level, ctx=ctx, offline_demo=False
             )
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc

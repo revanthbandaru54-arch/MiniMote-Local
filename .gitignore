@@ -40,5 +40,15 @@ logs/
 .DS_Store
 Thumbs.db
 
+# Desktop build artifacts & bundled binaries
+build/
+desktop/bin/
+desktop/.tmp_binaries/
+*.gguf
+*.part
+
 # Vercel
 .vercel/
+
+.vercel
+.env*

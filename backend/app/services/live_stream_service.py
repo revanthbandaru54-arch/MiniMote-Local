@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.logging_config import log_app_event
 from app.schemas import TranscriptSegmentIn
 from app.security import RequestContext
-from app.services import gemini_service, meeting_service
+from app.services import ai_provider, meeting_service
 
 
 def _normalize_ext(ext: str) -> str:
@@ -27,6 +27,7 @@ def process_live_audio_chunk(
     chunk_index: int,
     offset_sec: float,
     ctx: RequestContext,
+    speaker_label: str | None = None,
 ) -> dict[str, Any]:
     """Transcribe a live meeting audio chunk ephemerally and append segments as a new revision."""
     meeting = meeting_service._get_meeting_or_404(db, meeting_id, ctx)
@@ -50,7 +51,7 @@ def process_live_audio_chunk(
         raise HTTPException(status_code=400, detail="Audio chunk is empty.")
     if len(chunk_bytes) > meeting_service.MAX_AUDIO_BYTES:
         raise HTTPException(
-            status_code=413, detail="Audio chunk exceeds 20 MB limit."
+            status_code=413, detail="Audio chunk exceeds 512 MB limit."
         )
 
     temp_dir = Path(tempfile.mkdtemp(prefix="minimote_audio_"))
@@ -58,13 +59,11 @@ def process_live_audio_chunk(
 
     try:
         temp_chunk_path.write_bytes(chunk_bytes)
-        asr_kwargs: dict[str, str] = {}
-        if ctx.gemini_api_key_override:
-            asr_kwargs["api_key_override"] = ctx.gemini_api_key_override
-        if ctx.gemini_model_override:
-            asr_kwargs["model_override"] = ctx.gemini_model_override
-        new_raw_segments = gemini_service.transcribe_and_diarize_audio(
-            temp_chunk_path, mime_type, **asr_kwargs
+        new_raw_segments = ai_provider.transcribe_and_diarize_audio(
+            temp_chunk_path,
+            mime_type,
+            ctx=ctx,
+            speaker_hint=speaker_label,
         )
     except HTTPException:
         raise

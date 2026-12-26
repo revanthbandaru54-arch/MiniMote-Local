@@ -32,6 +32,7 @@ import { MeetingDetailView } from './components/MeetingDetailView';
 import { TasksView } from './components/TasksView';
 import { DecisionMemoryView } from './components/DecisionMemoryView';
 import { PrivacyModal } from './components/PrivacyModal';
+import { ComputeSettingsModal, type LocalStatusPayload } from './components/ComputeSettingsModal';
 import { GoogleCalendarModal } from './components/GoogleCalendarModal';
 import { RelationMicWidget } from './components/RelationMicWidget';
 import { ScrollToTopButton } from './components/ScrollToTopButton';
@@ -48,6 +49,10 @@ export default function App() {
   const [highlightSentenceId, setHighlightSentenceId] = useState<string | undefined>();
   const [preferredLanguage, setPreferredLanguage] = useState<SummaryLanguage>('en');
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [computeOpen, setComputeOpen] = useState(false);
+  const [computeTab, setComputeTab] = useState<'compute' | 'models' | 'desktop'>('compute');
+  const [localStatus, setLocalStatus] = useState<LocalStatusPayload | null>(null);
+  const [setupBannerDismissed, setSetupBannerDismissed] = useState(false);
   const [toast, setToast] = useState('');
   const [geminiConfigured, setGeminiConfigured] = useState<boolean | null>(null);
 
@@ -68,6 +73,43 @@ export default function App() {
     saveMeetings(meetings);
   }, [meetings]);
 
+  const refreshLocalStatus = async () => {
+    try {
+      const res = await fetch('/api/local/status');
+      if (res.ok) {
+        const data = (await res.json()) as LocalStatusPayload;
+        setLocalStatus(data);
+      }
+    } catch {
+      // ignore in pure static/offline mode
+    }
+  };
+
+  const syncMeetingsFromBackend = async () => {
+    try {
+      const res = await fetch('/api/meetings/sync');
+      if (!res.ok) return;
+      const data = (await res.json()) as { meetings?: MeetingRecord[] };
+      const remote = Array.isArray(data.meetings) ? data.meetings : [];
+      if (remote.length === 0) return;
+      setMeetings((prev) => {
+        const byId = new Map<string, MeetingRecord>();
+        for (const m of prev) byId.set(m.id, m);
+        for (const rm of remote) {
+          const existing = byId.get(rm.id);
+          if (!existing || (rm.updatedAt && rm.updatedAt > (existing.updatedAt || ''))) {
+            byId.set(rm.id, rm);
+          }
+        }
+        return Array.from(byId.values()).sort((a, b) =>
+          (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || '')
+        );
+      });
+    } catch {
+      // keep localStorage fallback
+    }
+  };
+
   useEffect(() => {
     let active = true;
     fetch('/api/health')
@@ -80,8 +122,22 @@ export default function App() {
       .catch(() => {
         if (active) setGeminiConfigured(null);
       });
+    void refreshLocalStatus();
+    void syncMeetingsFromBackend();
+
+    const onFocus = () => {
+      void syncMeetingsFromBackend();
+      void refreshLocalStatus();
+    };
+    const onMeetingsEvent = () => {
+      void syncMeetingsFromBackend();
+    };
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('minimote-meetings-changed', onMeetingsEvent);
     return () => {
       active = false;
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('minimote-meetings-changed', onMeetingsEvent);
     };
   }, []);
 
@@ -266,6 +322,25 @@ export default function App() {
       ? selectedMeeting.tasks
       : allActiveTasks;
 
+  const activeComputeMode = localStatus?.settings?.compute_mode || 'gemini';
+  const computePillLabel =
+    activeComputeMode === 'local_embedded'
+      ? localStatus?.localReady
+        ? localStatus.hardware.has_gpu && localStatus.settings.gpu_backend !== 'cpu'
+          ? 'LOCAL · GPU'
+          : 'LOCAL · CPU'
+        : 'LOCAL · SETUP'
+      : activeComputeMode === 'ollama'
+      ? 'OLLAMA'
+      : 'CLOUD · GEMINI';
+
+  const showFirstRunLocalBanner =
+    activeComputeMode === 'local_embedded' &&
+    localStatus !== null &&
+    !localStatus.localReady &&
+    !setupBannerDismissed &&
+    view !== 'landing';
+
   return (
     <div className="min-h-screen flex flex-col relative">
       <div className="scroll-bg-layer no-print" aria-hidden="true" />
@@ -274,9 +349,43 @@ export default function App() {
         currentView={view}
         onNavigate={handleNavigate}
         onOpenPrivacy={() => setPrivacyOpen(true)}
+        computeLabel={computePillLabel}
+        onOpenComputeSettings={() => {
+          setComputeTab('compute');
+          setComputeOpen(true);
+        }}
         isScrolled={scrollState.isScrolled}
         scrollProgress={scrollState.progress}
       />
+
+      {showFirstRunLocalBanner && (
+        <div className="mx-auto max-w-[920px] w-full px-4 pt-2 no-print">
+          <div className="rounded-2xl bg-[#2A1C14] text-[#F4EFE6] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs shadow-lg">
+            <span className="font-mono">
+              On-Device Mode ready ({localStatus?.hardware.gpu_summary}). Download your recommended model pack to run 100% locally.
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setComputeTab('models');
+                  setComputeOpen(true);
+                }}
+                className="px-3 py-1.5 rounded-lg bg-[#A63A2B] hover:bg-[#8E3023] text-white font-mono text-[11px] cursor-pointer"
+              >
+                Open Model Manager
+              </button>
+              <button
+                type="button"
+                onClick={() => setSetupBannerDismissed(true)}
+                className="px-2 py-1 text-white/70 hover:text-white font-mono text-[11px] cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div key={view} className="flex-1 view-enter">
         {view === 'landing' && (
@@ -303,6 +412,8 @@ export default function App() {
           <AnalyzeView
             defaultLanguage={preferredLanguage}
             geminiConfigured={geminiConfigured}
+            computeMode={activeComputeMode}
+            localReady={localStatus?.localReady ?? false}
             incomingLiveTranscript={incomingLiveTranscript}
             onConsumeLiveTranscript={() => setIncomingLiveTranscript(null)}
             onMeetingCreated={handleMeetingCreated}
@@ -358,7 +469,11 @@ export default function App() {
 
       {/* Bottom-right tablet-shaped "Relation" live microphone widget */}
       <RelationMicWidget
+        desktopMode={Boolean(localStatus?.desktopMode)}
+        computeMode={activeComputeMode}
+        captureAvailable={Boolean(localStatus?.captureAvailable)}
         onCommitToEditor={handleLiveTranscriptToEditor}
+        onMeetingsChanged={() => void syncMeetingsFromBackend()}
         onToast={showToast}
       />
 
@@ -375,11 +490,27 @@ export default function App() {
         onClose={() => setCalendarModalOpen(false)}
       />
 
+      {/* Compute, GPU & Model Manager Modal */}
+      <ComputeSettingsModal
+        open={computeOpen}
+        initialTab={computeTab}
+        status={localStatus}
+        geminiConfigured={geminiConfigured}
+        onClose={() => setComputeOpen(false)}
+        onStatusChanged={() => void refreshLocalStatus()}
+        onToast={showToast}
+      />
+
       {/* Privacy & Data Modal */}
       <PrivacyModal
         open={privacyOpen}
         meetingCount={meetings.length}
         geminiConfigured={geminiConfigured}
+        computeMode={activeComputeMode}
+        onOpenComputeSettings={() => {
+          setComputeTab('compute');
+          setComputeOpen(true);
+        }}
         onClose={() => setPrivacyOpen(false)}
         onResetDemo={handleResetDemo}
         onClearAll={handleClearAll}

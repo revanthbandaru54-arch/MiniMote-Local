@@ -35,6 +35,8 @@ import { SAMPLE_PRESETS, type SamplePreset } from '../data/samples';
 interface AnalyzeViewProps {
   defaultLanguage: SummaryLanguage;
   geminiConfigured: boolean | null;
+  computeMode?: string;
+  localReady?: boolean;
   incomingLiveTranscript?: { id: number; text: string } | null;
   onConsumeLiveTranscript?: () => void;
   onMeetingCreated: (meeting: MeetingRecord) => void;
@@ -44,7 +46,7 @@ interface AnalyzeViewProps {
 type InputTab = 'text' | 'audio';
 type EditorMode = 'raw' | 'lines';
 
-const MAX_MEDIA_BYTES = 50 * 1024 * 1024;
+const MAX_MEDIA_BYTES = 512 * 1024 * 1024;
 const ALLOWED_MEDIA_EXT = /\.(mp4|mov|webm|mkv|mp3|wav|m4a|ogg)$/i;
 const ALLOWED_TEXT_EXT = /\.(txt|md|vtt|srt)$/i;
 
@@ -84,6 +86,8 @@ function formatFileSize(bytes: number): string {
 export function AnalyzeView({
   defaultLanguage,
   geminiConfigured,
+  computeMode,
+  localReady,
   incomingLiveTranscript,
   onConsumeLiveTranscript,
   onMeetingCreated,
@@ -255,6 +259,7 @@ export function AnalyzeView({
       const overrideKey = sessionStorage.getItem('minimote-gemini-key')?.trim();
       const overrideModel = sessionStorage.getItem('minimote-gemini-model')?.trim();
       const reqHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (computeMode) reqHeaders['X-Compute-Mode'] = computeMode;
       if (overrideKey) reqHeaders['X-Gemini-Api-Key'] = overrideKey;
       if (overrideModel) reqHeaders['X-Gemini-Model'] = overrideModel;
       const response = await fetch('/api/analyze', {
@@ -349,23 +354,22 @@ export function AnalyzeView({
     setIsTranscribing(true);
 
     try {
-      const mediaBase64 = await blobToBase64(blob);
+      const formData = new FormData();
+      formData.append('file', blob, fileName);
+      formData.append('language', language);
+      formData.append('consentConfirmed', 'true');
+      formData.append('autoDelete', String(autoDeleteRecording));
+
       const overrideKey = sessionStorage.getItem('minimote-gemini-key')?.trim();
       const overrideModel = sessionStorage.getItem('minimote-gemini-model')?.trim();
-      const reqHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+      const reqHeaders: Record<string, string> = {};
+      if (computeMode) reqHeaders['X-Compute-Mode'] = computeMode;
       if (overrideKey) reqHeaders['X-Gemini-Api-Key'] = overrideKey;
       if (overrideModel) reqHeaders['X-Gemini-Model'] = overrideModel;
-      const response = await fetch('/api/transcribe', {
+      const response = await fetch('/api/transcribe/upload', {
         method: 'POST',
         headers: reqHeaders,
-        body: JSON.stringify({
-          mediaBase64,
-          mimeType: mimeType || 'audio/webm',
-          fileName,
-          language,
-          consentConfirmed: true,
-          autoDelete: autoDeleteRecording,
-        }),
+        body: formData,
       });
 
       const payload = (await response.json()) as {
@@ -451,7 +455,7 @@ export function AnalyzeView({
     }
     if (file.size > MAX_MEDIA_BYTES) {
       setTranscribeError(
-        'Recording exceeds the 50 MB direct upload limit. Export the audio track (.m4a or .mp3) for longer meetings.'
+        'Recording exceeds the 512 MB direct upload limit. Export the audio track (.m4a or .mp3) for longer meetings.'
       );
       return;
     }
@@ -843,7 +847,12 @@ export function AnalyzeView({
               <span className="text-white font-mono">Not Assigned</span>; vague dates
               remain <span className="text-white font-mono">No Deadline Specified</span>.
             </p>
-            {geminiConfigured === false && (
+            {computeMode === 'local_embedded' && !localReady && (
+              <p className="text-[#EDAA92] pt-1">
+                No local models downloaded yet. Open Compute &amp; Models in the header to download a pack or switch to Cloud Gemini.
+              </p>
+            )}
+            {computeMode === 'gemini' && geminiConfigured === false && (
               <p className="text-[#EDAA92] pt-1">
                 Live server key is not currently set. You can inspect the pre-analyzed
                 demo sample immediately.
@@ -1090,7 +1099,7 @@ export function AnalyzeView({
                 </div>
 
                 <p className="text-[11px] text-neutral-300 mt-4">
-                  Accepts .MP4, .MOV, .WEBM, .MKV, .MP3, .WAV, .M4A · Max 50 MB · Auto
+                  Accepts .MP4, .MOV, .WEBM, .MKV, .MP3, .WAV, .M4A · Max 512 MB · Auto
                   speaker labels
                 </p>
               </div>

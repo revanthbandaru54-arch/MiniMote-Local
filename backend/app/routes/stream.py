@@ -29,6 +29,7 @@ async def upload_live_chunk(
     file: UploadFile = File(...),
     chunk_index: int = Form(0),
     offset_sec: float = Form(0.0),
+    speaker_label: str | None = Form(default=None),
     db: Session = Depends(get_db),
     ctx: RequestContext = Depends(get_request_context),
 ) -> dict:
@@ -46,6 +47,7 @@ async def upload_live_chunk(
         chunk_index=chunk_index,
         offset_sec=offset_sec,
         ctx=ctx,
+        speaker_label=speaker_label,
     )
 
 
