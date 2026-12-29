@@ -64,9 +64,14 @@ def process_live_audio_chunk(
             mime_type,
             ctx=ctx,
             speaker_hint=speaker_label,
+            db=db,
+            meeting_id=meeting.id,
+            is_live_chunk=True,
         )
     except HTTPException:
         raise
+    except (ai_provider.PrivacyLockError, ai_provider.CloudConsentRequiredError) as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:

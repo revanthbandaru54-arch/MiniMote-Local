@@ -53,12 +53,56 @@ def get_engine(database_url: str | None = None) -> Engine:
     return engine
 
 
+def _ensure_v2_columns(engine: Engine) -> None:
+    """Idempotently add new nullable columns to existing SQLite databases."""
+    if not str(engine.url).startswith("sqlite"):
+        return
+    with engine.begin() as conn:
+        rows = conn.exec_driver_sql("PRAGMA table_info(summary_versions)").fetchall()
+        existing_cols = {row[1] for row in rows}
+        if rows and "intelligence_json" not in existing_cols:
+            conn.exec_driver_sql(
+                "ALTER TABLE summary_versions ADD COLUMN intelligence_json TEXT"
+            )
+
+
+def run_alembic_migrations(database_url: str | None = None) -> bool:
+    """Run Alembic migrations against a file-backed database if alembic assets exist."""
+    url = database_url or get_settings().database_url
+    if not url or url.endswith(":memory:"):
+        return False
+    backend_dir = Path(__file__).resolve().parents[1]
+    ini_candidates = [backend_dir / "alembic.ini"]
+    import sys
+
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        ini_candidates.insert(0, Path(meipass) / "alembic.ini")
+    ini_path = next((p for p in ini_candidates if p.is_file()), None)
+    if ini_path is None:
+        return False
+    try:
+        from alembic import command
+        from alembic.config import Config
+
+        cfg = Config(str(ini_path))
+        script_loc = ini_path.parent / "alembic"
+        if script_loc.is_dir():
+            cfg.set_main_option("script_location", str(script_loc))
+        cfg.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
+        command.upgrade(cfg, "head")
+        return True
+    except Exception:
+        return False
+
+
 def init_db(database_url: str | None = None) -> None:
     # Ensure ORM models are imported before metadata.create_all
     from app import models  # noqa: F401
 
     engine = get_engine(database_url)
     Base.metadata.create_all(bind=engine)
+    _ensure_v2_columns(engine)
 
 
 def get_db() -> Generator[Session, None, None]:

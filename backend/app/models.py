@@ -150,6 +150,7 @@ class SummaryVersion(Base):
     thinking_level: Mapped[str] = mapped_column(String(32), nullable=False)
     latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     token_usage_json: Mapped[str | None] = mapped_column(Text, nullable=True)
+    intelligence_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
 
     meeting: Mapped["Meeting"] = relationship(back_populates="summaries")
@@ -230,4 +231,145 @@ class PrivacyAuditEvent(Base):
     event_type: Mapped[str] = mapped_column(String(64), nullable=False)
     actor_id: Mapped[str] = mapped_column(String(128), nullable=False)
     metadata_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+# ---------------------------------------------------------------------------
+# v2.0.0: Autonomous Meeting Agent & Adaptive Hybrid Infrastructure Models
+# ---------------------------------------------------------------------------
+class CalendarConnection(Base):
+    __tablename__ = "calendar_connections"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)  # google_oauth | ics_url
+    label: Mapped[str] = mapped_column(String(256), nullable=False)
+    account_email: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    ics_url_vault_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    oauth_token_vault_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    sync_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    auto_join_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class ScheduledMeeting(Base):
+    __tablename__ = "scheduled_meetings"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    calendar_connection_id: Mapped[str | None] = mapped_column(
+        String(64),
+        ForeignKey("calendar_connections.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    external_event_id: Mapped[str | None] = mapped_column(String(256), index=True, nullable=True)
+    title: Mapped[str] = mapped_column(String(256), nullable=False, default="Scheduled Meeting")
+    platform: Mapped[str] = mapped_column(String(32), nullable=False, default="google_meet")
+    meeting_url: Mapped[str] = mapped_column(Text, nullable=False)
+    passcode_vault_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    scheduled_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, nullable=False)
+    scheduled_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    join_lead_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
+    agent_mode: Mapped[str] = mapped_column(String(32), nullable=False, default="mode_a")
+    auto_join_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    auto_leave_empty_sec: Mapped[int] = mapped_column(Integer, nullable=False, default=180)
+    max_duration_min: Mapped[int] = mapped_column(Integer, nullable=False, default=120)
+    lobby_timeout_sec: Mapped[int] = mapped_column(Integer, nullable=False, default=600)
+    disclosure_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    display_name: Mapped[str] = mapped_column(
+        String(128), nullable=False, default="MiniMote AI Assistant"
+    )
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="scheduled")
+    retry_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    meeting_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("meetings.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class AgentSession(Base):
+    __tablename__ = "agent_sessions"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    scheduled_meeting_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("scheduled_meetings.id", ondelete="SET NULL"), nullable=True
+    )
+    meeting_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("meetings.id", ondelete="SET NULL"), nullable=True
+    )
+    platform: Mapped[str] = mapped_column(String(32), nullable=False, default="google_meet")
+    meeting_url: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(String(32), nullable=False, default="idle")
+    audio_source: Mapped[str] = mapped_column(String(32), nullable=False, default="unknown")
+    joined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    chunks_captured: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    segments_transcribed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    participant_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    leave_reason: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    error_detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    telemetry_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class BriefingDoc(Base):
+    __tablename__ = "briefing_docs"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    scheduled_meeting_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("scheduled_meetings.id", ondelete="CASCADE"), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(256), nullable=False)
+    content_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    tags_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+
+class CloudConsentGrant(Base):
+    __tablename__ = "cloud_consent_grants"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    provider_id: Mapped[str] = mapped_column(String(64), index=True, nullable=False)
+    data_scope: Mapped[str] = mapped_column(
+        String(128), nullable=False, default="transcript_only"
+    )
+    meeting_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    granted_by: Mapped[str] = mapped_column(String(128), nullable=False, default="local-user")
+    acknowledged_training_policy: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class HardwareBenchmark(Base):
+    __tablename__ = "hardware_benchmarks"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    workspace_id: Mapped[str] = mapped_column(String(128), index=True, nullable=False)
+    device_name: Mapped[str] = mapped_column(String(256), nullable=False)
+    model_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    task_type: Mapped[str] = mapped_column(String(32), nullable=False)  # asr | llm
+    tokens_per_sec: Mapped[float | None] = mapped_column(Float, nullable=True)
+    realtime_factor: Mapped[float | None] = mapped_column(Float, nullable=True)
+    peak_vram_mb: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)

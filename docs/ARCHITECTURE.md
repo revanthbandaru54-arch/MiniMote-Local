@@ -226,3 +226,12 @@ flowchart TB
 - **Discrete-GPU Pinning**: `hardware_service.py` enumerates Vulkan devices and ranks discrete NVIDIA/AMD/Intel Arc GPUs ahead of integrated GPUs (`Vulkan1` RTX 5060 over `Vulkan0` AMD Radeon 610M).
 - **Resumable Model Manager**: `model_manager.py` downloads GGUF/ggml weights with HTTP `Range` resume, 5-attempt automatic retry on transient disconnects, and offline file import.
 - **VRAM Watchdog & Chunking**: `local_runtime.py` lazy-loads models, auto-unloads after 5 min idle, swaps engines on ≤ 6 GB GPUs, and `ai_provider.py` chunks transcripts > 28,000 chars cleanly into map-reduce passes. See [ADR 0007](adr/0007-standalone-windows-desktop-and-local-vulkan-ai.md).
+
+
+## v2.0.0 Delta — Autonomous Meeting Agent (Mode A) & Hybrid AI Infrastructure
+
+- **Agent Subsystem** (`backend/app/services/agent/`): Mode A silent Google Meet notetaker driving installed Microsoft Edge/Chrome via Playwright (`%LOCALAPPDATA%\MiniMote\agent_browser\`). Injects an in-browser WebRTC `MediaStreamTrack` mixer for 100% isolated 8s audio chunks, backed by `desktop/process_loopback.py` → `wasapi_capture.py`.
+- **Live vs Post-Call VRAM Lifecycle**: Persistent Vulkan `whisper-server.exe` handles live chunks while the 7B LLM remains unloaded. On call end, Playwright closes and `whisper-server.exe` unloads **before** post-call summarization starts.
+- **Persistent Scheduler & Calendar Sync**: `scheduler_service.py` (15s tick, crash recovery, Win32 sleep guard, WebSocket `SessionEventBus`) + `calendar_sync_service.py` (zero-setup `.ics` with `RRULE` expansion + Google Calendar OAuth2 PKCE).
+- **Adaptive Hybrid Router & DPAPI Vault**: `/api/infra/*` exposes hardware tiering (Tiers 1–6), 4 profiles (`economy`, `balanced`, `performance`, `privacy_first`), VRAM fit checks, 30m/60m/120m USD cost estimates, Windows DPAPI `vault.bin`, master `privacy_lock_local_only`, and `CloudConsentGrant` enforcement across Local Vulkan, Ollama, Gemini, OpenAI, Groq, and Cerebras.
+- **Extended 12-Category Intelligence**: Adaptive 2-pass extraction on ≤9B local models vs 1-pass on Cloud/≥12B models, validated by `grounding.verify_extended_intelligence()` and persisted in `summary_versions.intelligence_json`.

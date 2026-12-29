@@ -26,6 +26,20 @@ SENSITIVE_KEYS = {
     "whisper_api_key",
     "hf_token",
     "pyannote_api_key",
+    "openai_api_key",
+    "groq_api_key",
+    "cerebras_api_key",
+    "oauth_token",
+    "refresh_token",
+    "access_token",
+    "cookie",
+    "cookies",
+    "passcode",
+    "meeting_passcode",
+    "ics_url",
+    "client_secret",
+    "vault_value",
+    "secret",
 }
 
 _TEMP_PATH_PATTERN = re.compile(r"[^\s\"']*minimote_audio_[^\s\"']*", re.IGNORECASE)

@@ -291,3 +291,12 @@ erDiagram
 | **LLM (Extraction)** | `llama-server.exe` + `Qwen2.5-7B-Q4_K_M` | Vulkan `Vulkan1`, `16K ctx`, Flash-Attn, Q8 KV | **61.70s** for 550-segment chunked transcript (**90% GPU**) | **7,548 / 8,151 MiB** peak VRAM |
 | **Media Upload** | `POST /api/transcribe/upload` | 1 MB chunked streaming | Bounded flat RAM | Up to **512 MB** file cap |
 | **Idle VRAM Policy** | Watchdog daemon thread | Terminates idle `llama-server` | Auto-unload after **300s** | **0 MiB** idle VRAM |
+
+
+## v2.0.0 Additions — Autonomous Agent Pipeline & Schema Extensions
+
+- **New SQLite Tables** (idempotent Alembic migration `0001_v2_agent_and_infra.py`):
+  - `calendar_connections`, `scheduled_meetings`, `agent_sessions`, `briefing_docs`, `cloud_consent_grants`, `hardware_benchmarks`.
+  - Plus nullable `summary_versions.intelligence_json`.
+- **Secret Vault**: `%LOCALAPPDATA%\MiniMote\vault.bin` protected by Win32 DPAPI (`crypt32.dll!CryptProtectData`).
+- **Mode A Lifecycle**: `launching -> joining -> in_lobby -> recording -> leaving -> processing -> completed` (with guaranteed `adapter.cleanup()` and `whisper-server` unload prior to post-call LLM).

@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 from pathlib import Path
-from PyInstaller.utils.hooks import collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 
 ROOT = Path(SPECPATH).resolve().parent
 BACKEND_DIR = ROOT / "backend"
@@ -16,11 +16,23 @@ if BIN_DIR.is_dir():
     datas.append((str(BIN_DIR), "bin"))
 if ASSETS_DIR.is_dir():
     datas.append((str(ASSETS_DIR), "assets"))
+if (BACKEND_DIR / "alembic.ini").is_file():
+    datas.append((str(BACKEND_DIR / "alembic.ini"), "."))
+if (BACKEND_DIR / "alembic").is_dir():
+    datas.append((str(BACKEND_DIR / "alembic"), "alembic"))
+selectors_json = BACKEND_DIR / "app" / "services" / "agent" / "meet_selectors.json"
+if selectors_json.is_file():
+    datas.append((str(selectors_json), "app/services/agent"))
+try:
+    datas += collect_data_files("playwright")
+except Exception:
+    pass
 
 hiddenimports = (
     collect_submodules("app")
     + collect_submodules("uvicorn")
     + collect_submodules("sqlalchemy.dialects.sqlite")
+    + collect_submodules("alembic")
     + [
         "fastapi",
         "pydantic",
@@ -29,6 +41,17 @@ hiddenimports = (
         "python_multipart",
         "dotenv",
         "google.genai",
+        "alembic",
+        "alembic.runtime.migration",
+        "alembic.operations",
+        "dateutil",
+        "dateutil.parser",
+        "dateutil.rrule",
+        "playwright",
+        "playwright.sync_api",
+        "websockets",
+        "uvicorn.protocols.websockets",
+        "uvicorn.protocols.websockets.auto",
         "webview",
         "webview.platforms.edgechromium",
         "clr",
@@ -41,6 +64,7 @@ hiddenimports = (
         "pyaudiowpatch",
         "numpy",
         "wasapi_capture",
+        "process_loopback",
         "startup_registry",
     ]
 )

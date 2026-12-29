@@ -8,6 +8,7 @@ interface TopNavProps {
   onOpenPrivacy: () => void;
   computeLabel?: string;
   onOpenComputeSettings?: () => void;
+  agentActive?: boolean;
   isScrolled?: boolean;
   scrollProgress?: number;
 }
@@ -15,6 +16,7 @@ interface TopNavProps {
 const NAV_ITEMS: Array<{ id: AppView; label: string }> = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'analyze', label: 'Analyze' },
+  { id: 'agent', label: 'Agent' },
   { id: 'tasks', label: 'Tasks' },
   { id: 'memory', label: 'Sessions' },
 ];
@@ -25,6 +27,7 @@ export function TopNav({
   onOpenPrivacy,
   computeLabel,
   onOpenComputeSettings,
+  agentActive = false,
   isScrolled = false,
   scrollProgress = 0,
 }: TopNavProps) {
@@ -77,6 +80,12 @@ export function TopNav({
                 }`}
               >
                 {item.label}
+                {item.id === 'agent' && agentActive && (
+                  <span
+                    aria-label="Agent active"
+                    className="ml-1.5 inline-block w-2 h-2 rounded-full bg-[#A63A2B] animate-pulse align-middle"
+                  />
+                )}
                 {active && (
                   <span
                     aria-hidden="true"

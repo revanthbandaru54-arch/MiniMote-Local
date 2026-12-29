@@ -129,3 +129,50 @@ def verify_evidence_grounding(
         return overlap >= 0.75, round(overlap, 3), valid_ids
     except Exception:
         return False, 0.0, []
+
+
+def verify_extended_intelligence(intel, segments):
+    """Validate segment citations across extended 12-category intelligence items.
+
+    Any item with fabricated or missing source_segment_ids has invalid IDs stripped
+    and its confidence downgraded to 'low'.
+    """
+    segment_map = {
+        (s.segment_id or "").strip(): s.text
+        for s in segments
+        if (s.segment_id or "").strip()
+    }
+
+    def _check_cited_list(items):
+        verified = []
+        for item in items:
+            raw_ids = [sid for sid in (item.source_segment_ids or []) if sid]
+            valid_ids = [sid for sid in raw_ids if sid in segment_map]
+            conf = item.confidence
+            if raw_ids and not valid_ids:
+                conf = "low"
+            elif valid_ids and item.evidence_quote:
+                ok, _score, _ids = verify_evidence_grounding(valid_ids, item.evidence_quote, segment_map)
+                conf = "high" if ok else ("medium" if conf == "high" else conf)
+            elif not valid_ids:
+                conf = "low"
+            verified.append(
+                item.model_copy(update={"source_segment_ids": valid_ids, "confidence": conf})
+            )
+        return verified
+
+    verified_participants = []
+    for pc in intel.participant_contributions:
+        valid_ids = [sid for sid in (pc.source_segment_ids or []) if sid in segment_map]
+        verified_participants.append(pc.model_copy(update={"source_segment_ids": valid_ids}))
+
+    return intel.model_copy(
+        update={
+            "key_discussion_points": _check_cited_list(intel.key_discussion_points),
+            "unanswered_questions": _check_cited_list(intel.unanswered_questions),
+            "pending_discussions": _check_cited_list(intel.pending_discussions),
+            "risks_and_blockers": _check_cited_list(intel.risks_and_blockers),
+            "follow_up_recommendations": _check_cited_list(intel.follow_up_recommendations),
+            "participant_contributions": verified_participants,
+        }
+    )

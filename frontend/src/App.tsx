@@ -32,6 +32,7 @@ import { MeetingDetailView } from './components/MeetingDetailView';
 import { TasksView } from './components/TasksView';
 import { DecisionMemoryView } from './components/DecisionMemoryView';
 import { PrivacyModal } from './components/PrivacyModal';
+import { AgentView } from './components/AgentView';
 import { ComputeSettingsModal, type LocalStatusPayload } from './components/ComputeSettingsModal';
 import { GoogleCalendarModal } from './components/GoogleCalendarModal';
 import { RelationMicWidget } from './components/RelationMicWidget';
@@ -50,7 +51,8 @@ export default function App() {
   const [preferredLanguage, setPreferredLanguage] = useState<SummaryLanguage>('en');
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [computeOpen, setComputeOpen] = useState(false);
-  const [computeTab, setComputeTab] = useState<'compute' | 'models' | 'desktop'>('compute');
+  const [computeTab, setComputeTab] = useState<'compute' | 'hybrid' | 'models' | 'vault' | 'desktop'>('compute');
+  const [agentActive, setAgentActive] = useState(false);
   const [localStatus, setLocalStatus] = useState<LocalStatusPayload | null>(null);
   const [setupBannerDismissed, setSetupBannerDismissed] = useState(false);
   const [toast, setToast] = useState('');
@@ -332,6 +334,8 @@ export default function App() {
         : 'LOCAL · SETUP'
       : activeComputeMode === 'ollama'
       ? 'OLLAMA'
+      : activeComputeMode === 'hybrid'
+      ? 'HYBRID'
       : 'CLOUD · GEMINI';
 
   const showFirstRunLocalBanner =
@@ -350,6 +354,7 @@ export default function App() {
         onNavigate={handleNavigate}
         onOpenPrivacy={() => setPrivacyOpen(true)}
         computeLabel={computePillLabel}
+        agentActive={agentActive}
         onOpenComputeSettings={() => {
           setComputeTab('compute');
           setComputeOpen(true);
@@ -418,6 +423,14 @@ export default function App() {
             onConsumeLiveTranscript={() => setIncomingLiveTranscript(null)}
             onMeetingCreated={handleMeetingCreated}
             onOpenSampleDemo={handleOpenSampleDemo}
+          />
+        )}
+
+        {view === 'agent' && (
+          <AgentView
+            onMeetingsChanged={() => void syncMeetingsFromBackend()}
+            onActiveChange={setAgentActive}
+            onToast={showToast}
           />
         )}
 

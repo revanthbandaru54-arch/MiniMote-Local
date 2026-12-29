@@ -118,6 +118,46 @@ Chronological engineering log documenting setup, design milestones, library just
 - Added **Google Calendar link & auto-sync** (`src/utils/googleCalendar.ts`, `src/components/GoogleCalendarModal.tsx`, buttons in `TasksView.tsx` and `MeetingDetailView.tsx`, per-task quick-add Calendar links, optional OAuth Bearer API push + Quick-Link/`.ics` fallback, auto-sync toggle triggered on task approval/update in `App.tsx`).
 - Added bottom-right tablet/pill-shaped **`Relation`** live microphone button (`src/components/RelationMicWidget.tsx`) using Browser Web Speech API (`en-IN` / `te-IN` / `en-US`) — NOT a chatbot, pure live voice transcription strip with pulsing indicator.
 - Pressing **`Enter`** during live recording (both in `Relation` and in `AnalyzeView`'s own live recorder) stops the mic cleanly, flushes any interim text, and automatically opens the **Transcript Editor** (`inputTab='text'`, `editorMode='lines'`) populated with the captured transcript.
+
+## 2026-12-29 — MiniMote v2.0.0: Autonomous Meeting Agent (Mode A MVP) & Hybrid AI Infrastructure (Stages 1–7)
+- **Stage 1 — Alembic Migrations & Windows DPAPI Vault**:
+  - Installed `alembic==1.20.1`, `python-dateutil==4.0.0`, and `playwright==1.66.1` into both `backend/.venv` (Python 3.14.6) and `desktop/.venv` (Python 3.12.13).
+  - Added 6 new SQLAlchemy models (`calendar_connections`, `scheduled_meetings`, `agent_sessions`, `briefing_docs`, `cloud_consent_grants`, `hardware_benchmarks`) + nullable `summary_versions.intelligence_json`.
+  - Created idempotent Alembic migration `backend/alembic/versions/0001_v2_agent_and_infra.py` + safe startup `_ensure_v2_columns` in `database.py`.
+  - Implemented `backend/app/services/secret_vault.py` using Win32 DPAPI (`crypt32.dll!CryptProtectData` / `CryptUnprotectData`) persisting encrypted secrets to `%LOCALAPPDATA%\MiniMote\vault.bin`.
+  - Expanded `SENSITIVE_KEYS` in `logging_config.py` for OpenAI, Groq, Cerebras, OAuth tokens, cookies, `.ics` URLs, and meeting passcodes.
+- **Stage 2 — Hardware Assessment, Recommendation Engine, Multi-Provider Hybrid Router & Consent Gate**:
+  - Enhanced `hardware_service.py` (free disk GB, AVX2, `estimate_model_vram_mb`, Edge/Chrome detection) and added `resource_monitor.py` (live CPU/RAM/VRAM telemetry & local-only load-shedding advice).
+  - Added `recommendation_engine.py` (Tiers 1–6, 4 profiles: `economy`, `balanced`, `performance`, `privacy_first`, VRAM fit badges, verified 2026 30m/60m/120m USD cost estimates, explainable rationale).
+  - Added `cloud_providers.py` (unified OpenAI-compatible adapters for OpenAI, Groq, Cerebras + Gemini vault lookup) and upgraded `ai_provider.py` with task-granular Hybrid routing (`asr_provider` × `llm_provider`), master **Local-Only Privacy Lock** kill-switch (`PrivacyLockError`), and `CloudConsentGrant` enforcement (`CloudConsentRequiredError`).
+  - Mounted `/api/infra/*` router in `backend/app/main.py` (bumped FastAPI version to `2.0.0`).
+- **Stage 3 — Persistent Scheduler & Calendar Sync**:
+  - Added `calendar_sync_service.py` (RFC 5545 `.ics` unfolding + `RRULE` expansion + Google Meet/Zoom/Teams URL extraction + Google Calendar OAuth2 PKCE loopback flow).
+  - Added `scheduler_service.py` (15s SQLite-backed tick, startup crash recovery for orphaned sessions/missed schedules, Win32 `SetThreadExecutionState` sleep guard, thread-safe WebSocket `SessionEventBus`).
+  - Mounted `/api/agent/*` router (schedules CRUD with DPAPI passcode indirection, calendar sync, join-now/leave/status, WebSocket events, browser sign-in, briefings CRUD).
+- **Stage 4 — Dual Audio Isolation & Persistent Vulkan `whisper-server.exe`**:
+  - Updated `desktop/scripts/fetch_binaries.ps1` to retain **both** `whisper-cli.exe` (`488,960 B`) and `whisper-server.exe` (`727,552 B`) + `ggml-vulkan.dll` (`NV_coopmat2` on RTX 5060).
+  - Updated `local_runtime.py` with lazy `ensure_whisper_server()` (unloading 7B LLM during live calls on ≤10 GB GPUs), `transcribe_chunk_fast()` via `/inference` with automatic `whisper-cli.exe` fallback, and idle watchdog unload.
+  - Added `desktop/process_loopback.py` (Win10 20348+/Win11 Process Loopback check with automatic fallback to `wasapi_capture.py`).
+- **Stage 5 — Google Meet Autonomous Silent Notetaker**:
+  - Built `backend/app/services/agent/` (`base.py`, versioned `meet_selectors.json`, `google_meet_adapter.py`, `orchestrator.py`).
+  - Uses Playwright + installed Microsoft Edge/Chrome in isolated `%LOCALAPPDATA%\MiniMote\agent_browser\` profile; verified live `PW_EDGE_OK: MiniMote OK`.
+  - Injects in-browser WebRTC remote audio track mixer (`MediaRecorder` 8s `.webm` chunks, 100% isolated from desktop audio) with automatic loopback fallback.
+  - Respects lobby timeout (10m), empty-room auto-leave (3m), max duration cap (120m), optional 1-line chat disclosure, and closes browser + `whisper-server.exe` BEFORE running post-call 7B LLM summarization.
+  - Updated `desktop/minimote_desktop.py` to skip single-instance mutex and use ephemeral port under `--headless-smoke`, and cleanly tear down `agent_orchestrator` + `scheduler_service` on Quit.
+- **Stage 6 — Extended 12-Category Grounded Meeting Intelligence**:
+  - Added `CitedItem`, `ParticipantContribution`, `ExtendedIntelligenceOutput` schemas; adaptive 2-pass extraction on ≤9B local models vs 1-pass on Cloud/≥12B models; deterministic `verify_extended_intelligence()` citation checker; persistence in `summary_versions.intelligence_json` and sync via `GET /api/meetings/sync`.
+- **Stage 7 — Frontend UI, ADRs & Verification**:
+  - Added `AgentView.tsx`, `CloudConsentModal.tsx`, upgraded `ComputeSettingsModal.tsx` (5 tabs: Overview & Profiles, Hybrid & Costs, Local Models with VRAM Fit Badges, Cloud Vault & Consent, Desktop & Audio), updated `TopNav.tsx`, `App.tsx`, and `MeetingDetailView.tsx` (12-category rendering).
+  - Authored ADRs `0008`–`0012` in `docs/adr/`.
+  - **Verification**:
+    - Backend `pytest`: **`66 / 66 passed`** (46 existing + 20 new v2.0.0 tests).
+    - Frontend `tsc --noEmit && vite build`: **0 errors** (`dist/assets/index-MMUtq0Mr.js`, `459.94 kB`).
+    - Playwright Edge isolated profile launch: **`PW_EDGE_OK: MiniMote OK`**.
+    - Live Vulkan `whisper-server.exe` (`ggml-large-v3-turbo-q5_0.bin`, RTX 5060): **`DEVICE: vulkan`, `LOADED: True` → `UNLOADED: True`, `AFTER_LOADED: False`**.
+    - Fixed `_pick_port(0)` in `desktop/minimote_desktop.py` (returned literal `0` instead of `s.getsockname()[1]`, caught by non-redirected smoke test).
+    - Rebuilt Windows installer: `dist\installer\MiniMote-Setup.exe` (**`164.07 MB`**, Inno Setup `2.0.0`, 155s LZMA2 compile).
+    - Non-redirected frozen `dist\MiniMote\MiniMote.exe --headless-smoke`: **`EXIT_CODE=0`, `ORPHAN_PROCS=0`, `gemini_configured: false`**, `READY http://127.0.0.1:54808`.
 - **Verification**:
   - `npm.cmd run build` (`tsc --noEmit && vite build`): **0 errors**, built in **4.69s** (`dist/assets/index-kqoi8oAT.css` 47.19 kB, `dist/assets/index-CaH0aiWX.js` 386.60 kB).
   - Backend `pytest`: **30/30 passed** (`test_spa_and_offline_mode.py` re-run after rebuild: `6 passed in 5.07s`).

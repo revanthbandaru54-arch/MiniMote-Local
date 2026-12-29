@@ -21,6 +21,7 @@ export type AppView =
   | 'landing'
   | 'dashboard'
   | 'analyze'
+  | 'agent'
   | 'meeting'
   | 'tasks'
   | 'memory';
@@ -102,13 +103,32 @@ export interface MeetingRecord {
   rawTranscript: string;
   transcript: TranscriptLine[];
   executiveSummary: string;
+  detailedSummary?: string;
   mainTopics: string[];
   keyDiscussionPoints: string[];
   decisions: MeetingDecision[];
   suggestions: string[];
   scheduledEvents: ScheduledEvent[];
   unresolvedQuestions: string[];
+  pendingDiscussions?: Array<{
+    text: string;
+    source_segment_ids?: string[];
+    evidence_quote?: string;
+    confidence?: string;
+  }>;
+  participantContributions?: Array<{
+    participant: string;
+    summary: string;
+    key_points?: string[];
+    source_segment_ids?: string[];
+  }>;
   risksAndBlockers: string[];
+  followUpRecommendations?: Array<{
+    text: string;
+    source_segment_ids?: string[];
+    evidence_quote?: string;
+    confidence?: string;
+  }>;
   nextSteps: string[];
   reviewItems: ReviewItem[];
   tasks: MeetingTask[];

@@ -28,6 +28,13 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "size_bytes": 2489758112,
         "recommended_vram_mb": 3500,
         "recommended_ram_mb": 8000,
+        "params_b": 4.0,
+        "quant": "Q4_K_M",
+        "layers": 34,
+        "kv_heads": 4,
+        "head_dim": 256,
+        "tenglish_score": 4,
+        "license": "Gemma Terms",
         "languages": "English + Telugu/Tenglish",
         "description": "Strong multilingual summarization & extraction that fits 4 GB GPUs or fast CPUs.",
     },
@@ -41,6 +48,13 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "size_bytes": 1929903264,
         "recommended_vram_mb": 2800,
         "recommended_ram_mb": 8000,
+        "params_b": 3.0,
+        "quant": "Q4_K_M",
+        "layers": 36,
+        "kv_heads": 2,
+        "head_dim": 128,
+        "tenglish_score": 3,
+        "license": "Qwen Research",
         "languages": "English + Multilingual",
         "description": "Ultra-lightweight and fast on CPU-only laptops with tight JSON adherence.",
     },
@@ -54,6 +68,13 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "size_bytes": 4683074240,
         "recommended_vram_mb": 6500,
         "recommended_ram_mb": 12000,
+        "params_b": 7.6,
+        "quant": "Q4_K_M",
+        "layers": 28,
+        "kv_heads": 4,
+        "head_dim": 128,
+        "tenglish_score": 4,
+        "license": "Apache-2.0",
         "languages": "English + Telugu/Tenglish",
         "description": "Recommended for 8 GB GPUs (RTX 5060/4060). High JSON schema accuracy & extraction quality.",
     },
@@ -67,6 +88,13 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "size_bytes": 7300575264,
         "recommended_vram_mb": 11500,
         "recommended_ram_mb": 24000,
+        "params_b": 12.0,
+        "quant": "Q4_K_M",
+        "layers": 48,
+        "kv_heads": 8,
+        "head_dim": 256,
+        "tenglish_score": 5,
+        "license": "Gemma Terms",
         "languages": "English + Telugu/Tenglish",
         "description": "Top on-device reasoning & Tenglish comprehension for 12+ GB VRAM GPUs.",
     },
@@ -81,6 +109,10 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "size_bytes": 190085487,
         "recommended_vram_mb": 0,
         "recommended_ram_mb": 4000,
+        "params_b": 0.24,
+        "quant": "Q5_1",
+        "tenglish_score": 3,
+        "license": "MIT",
         "languages": "Multilingual (99 languages)",
         "description": "Fast CPU/GPU transcription ideal for everyday laptops and low-memory systems.",
     },
@@ -94,6 +126,10 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "size_bytes": 574041195,
         "recommended_vram_mb": 2500,
         "recommended_ram_mb": 8000,
+        "params_b": 0.81,
+        "quant": "Q5_0",
+        "tenglish_score": 5,
+        "license": "MIT",
         "languages": "Indian English + Telugu/Tenglish",
         "description": "Recommended balanced ASR model: near Large-v3 accuracy at much higher speed.",
     },
@@ -107,6 +143,10 @@ MODEL_CATALOG: list[dict[str, Any]] = [
         "size_bytes": 874188075,
         "recommended_vram_mb": 4000,
         "recommended_ram_mb": 12000,
+        "params_b": 0.81,
+        "quant": "Q8_0",
+        "tenglish_score": 5,
+        "license": "MIT",
         "languages": "Indian English + Telugu/Tenglish",
         "description": "Highest local transcription fidelity for noisy calls and code-mixed speech.",
     },
@@ -248,6 +288,18 @@ class ModelManager:
         if first["file_path"]:
             return first["id"], Path(first["file_path"])
         return None
+
+    def get_model_params_b(self, model_id: str | None) -> float:
+        if not model_id:
+            return 7.0
+        entry = _CATALOG_BY_ID.get(model_id)
+        if entry and entry.get("params_b"):
+            return float(entry["params_b"])
+        low = model_id.lower()
+        for size_tok, val in (("70b", 70.0), ("32b", 32.0), ("14b", 14.0), ("12b", 12.0), ("8b", 8.0), ("7b", 7.0), ("4b", 4.0), ("3b", 3.0), ("2b", 2.0)):
+            if size_tok in low:
+                return val
+        return 7.0
 
     def activate_model(self, model_id: str) -> dict[str, Any]:
         kind, path, _entry = self._resolve_model_entry(model_id)

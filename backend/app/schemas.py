@@ -84,6 +84,32 @@ class PrivacyStatusOut(BaseModel):
     purged_at: datetime | None = None
 
 
+class CitedItem(BaseModel):
+    text: str
+    source_segment_ids: list[str] = Field(default_factory=list)
+    evidence_quote: str = ""
+    confidence: Literal["high", "medium", "low"] = "medium"
+
+
+class ParticipantContribution(BaseModel):
+    participant: str
+    summary: str
+    key_points: list[str] = Field(default_factory=list)
+    source_segment_ids: list[str] = Field(default_factory=list)
+
+
+class ExtendedIntelligenceOutput(BaseModel):
+    detailed_summary: str = ""
+    main_topics: list[str] = Field(default_factory=list)
+    key_discussion_points: list[CitedItem] = Field(default_factory=list)
+    unanswered_questions: list[CitedItem] = Field(default_factory=list)
+    pending_discussions: list[CitedItem] = Field(default_factory=list)
+    participant_contributions: list[ParticipantContribution] = Field(default_factory=list)
+    risks_and_blockers: list[CitedItem] = Field(default_factory=list)
+    follow_up_recommendations: list[CitedItem] = Field(default_factory=list)
+    extraction_passes: int = 1
+
+
 class SummaryOut(BaseModel):
     id: str
     version: int
@@ -96,6 +122,7 @@ class SummaryOut(BaseModel):
     thinking_level: str
     latency_ms: int | None = None
     token_usage: dict[str, Any] | None = None
+    intelligence: ExtendedIntelligenceOutput | None = None
     created_at: datetime
 
 

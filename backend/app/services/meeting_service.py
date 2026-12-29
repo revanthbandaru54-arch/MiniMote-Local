@@ -23,6 +23,7 @@ from app.models import (
 )
 from app.schemas import (
     AudioIngestResponse,
+    ExtendedIntelligenceOutput,
     MeetingCreateRequest,
     MeetingDetailOut,
     MeetingListItemOut,
@@ -171,6 +172,13 @@ def _serialize_revision(revision: TranscriptRevision) -> TranscriptRevisionOut:
 
 
 def _serialize_summary(summary: SummaryVersion) -> SummaryOut:
+    intel = None
+    raw_intel = getattr(summary, "intelligence_json", None)
+    if raw_intel:
+        try:
+            intel = ExtendedIntelligenceOutput.model_validate(json.loads(raw_intel))
+        except Exception:
+            intel = None
     return SummaryOut(
         id=summary.id,
         version=summary.version,
@@ -185,6 +193,7 @@ def _serialize_summary(summary: SummaryVersion) -> SummaryOut:
         token_usage=(
             json.loads(summary.token_usage_json) if summary.token_usage_json else None
         ),
+        intelligence=intel,
         created_at=summary.created_at,
     )
 
@@ -548,7 +557,7 @@ async def ingest_audio_upload(
         db.commit()
 
         segments = ai_provider.transcribe_and_diarize_audio(
-            temp_audio_path, mime_type, ctx=ctx
+            temp_audio_path, mime_type, ctx=ctx, db=db, meeting_id=meeting.id
         )
         revision = _save_new_revision(
             db,
@@ -581,6 +590,8 @@ async def ingest_audio_upload(
         )
     except HTTPException:
         raise
+    except (ai_provider.PrivacyLockError, ai_provider.CloudConsentRequiredError) as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -825,12 +836,14 @@ def summarize_meeting(
     try:
         if offline_demo:
             analysis, meta = ai_provider.analyze_transcript(
-                seg_inputs, thinking_level=thinking_level, ctx=ctx, offline_demo=True
+                seg_inputs, thinking_level=thinking_level, ctx=ctx, offline_demo=True, db=db, meeting_id=meeting.id
             )
         else:
             analysis, meta = ai_provider.analyze_transcript(
-                seg_inputs, thinking_level=thinking_level, ctx=ctx, offline_demo=False
+                seg_inputs, thinking_level=thinking_level, ctx=ctx, offline_demo=False, db=db, meeting_id=meeting.id
             )
+    except (ai_provider.PrivacyLockError, ai_provider.CloudConsentRequiredError) as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
@@ -845,6 +858,21 @@ def summarize_meeting(
         raise HTTPException(
             status_code=502, detail="Summarization provider failed."
         ) from exc
+
+    # Stage 6: Extended 12-category grounded intelligence (adaptive 2-pass local / 1-pass cloud)
+    try:
+        raw_intel = ai_provider.extract_extended_intelligence(
+            seg_inputs,
+            analysis,
+            ctx=ctx,
+            db=db,
+            meeting_id=meeting.id,
+            offline_demo=offline_demo,
+        )
+        verified_intel = grounding.verify_extended_intelligence(raw_intel, seg_inputs)
+        intel_json_str: str | None = json.dumps(verified_intel.model_dump(), ensure_ascii=False)
+    except Exception:
+        intel_json_str = None
 
     next_sum_version = meeting.current_summary_version + 1
     summary = SummaryVersion(
@@ -864,6 +892,7 @@ def summarize_meeting(
         token_usage_json=(
             json.dumps(meta["token_usage"]) if meta.get("token_usage") else None
         ),
+        intelligence_json=intel_json_str,
     )
     db.add(summary)
     db.flush()

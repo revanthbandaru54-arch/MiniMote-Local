@@ -65,12 +65,13 @@ For the meeting lifecycle state machine and the `Relation` live mic sequence dia
 - [Architecture Decision Records (ADRs)](docs/adr/) — Numbered ADRs covering LLM/thinking levels, persistence, privacy logging, grounding/auditing, Win32 hotkey streaming, frontend, and [ADR 0007 (Standalone Desktop & Vulkan AI)](docs/adr/0007-standalone-windows-desktop-and-local-vulkan-ai.md).
 - [Build Log](docs/BUILD_LOG.md) — Chronological implementation, installed versions, SDK checks, production bug fixes, RTX 5060 benchmarks, and verification results.
 
-## Standalone Windows Desktop App (`.exe` / On-Device CPU & GPU)
-MiniMote ships as a self-contained Windows 10/11 installer (**`MiniMote-Setup.exe`**, ~134 MB) — **no Ollama or external AI runtime required**:
-- **Embedded Universal GPU Acceleration**: Bundles Vulkan **`llama.cpp`** (`b13721`), Vulkan **`whisper.cpp`** (`ggml-vulkan.dll` with `NV_coopmat2` tensor-core support), and static **`ffmpeg 9.1`**, automatically pinning discrete GPUs (`--device Vulkan<N>` / `GGML_VK_VISIBLE_DEVICES=<N>`) with automatic CPU fallback.
-- **Hybrid Provider Switching**: Toggle between **On-Device (Local)**, **Ollama (optional)**, and **Cloud (Gemini API)** directly from the header pill (`LOCAL · GPU`).
-- **In-App Model Manager**: Hardware-tiered presets (**Lite** / **Balanced** / **High**) with English + Telugu/Tenglish coverage, HTTP `Range` resumable downloads with automatic retry, and offline `.gguf` / `.bin` import.
-- **Desktop-Native Capture & Tray**: System tray icon, **`Ctrl+Shift+M`** global hotkey, dual-channel **Mic (`You`) + WASAPI Loopback (`Remote`)** call capture, optional Start with Windows, and SQLite ↔ Dashboard sync (`%LOCALAPPDATA%\MiniMote`).
+## Standalone Windows Desktop App (v2.0.0 — Autonomous Meeting Agent & Hybrid AI)
+MiniMote ships as a self-contained Windows 10/11 installer (**`MiniMote-Setup.exe` v2.0.0**) — **no Ollama or external AI runtime required**:
+- **Mode A Autonomous Meeting Agent (Google Meet MVP)**: Uses Playwright + your installed **Microsoft Edge / Google Chrome** in an isolated persistent profile (`%LOCALAPPDATA%\MiniMote\agent_browser\`). Supports 1-click sign-in and guest join as `"MiniMote AI Assistant"` (mic/cam muted, optional 1-line chat disclosure, lobby timeout, empty-room auto-leave, max duration cap) with **in-browser WebRTC audio isolation** and persistent Vulkan **`whisper-server.exe`** live transcription.
+- **Persistent Scheduler & Calendar Sync**: SQLite-backed scheduler with startup crash recovery, Win32 sleep guard, **Zero-Setup `.ics` Calendar Feed** (`RRULE` expansion), and **Google Calendar OAuth2 PKCE**.
+- **Adaptive Local / Cloud / Hybrid AI Infrastructure**: 4 one-click profiles (**Economy**, **Balanced**, **Performance**, **Privacy-First**), task-granular routing (**ASR × LLM**) across Local Vulkan (`llama-server` + `whisper-server`/`whisper-cli`), optional Ollama, **Google Gemini, OpenAI, Groq, and Cerebras**, live CPU/RAM/VRAM resource telemetry, 30m/60m/120m USD cost estimates, and a hard **Local-Only Privacy Lock** kill-switch + explicit `CloudConsentGrant` gate.
+- **Windows DPAPI Vault & Alembic Migrations**: API keys, OAuth refresh tokens, `.ics` URLs, and meeting passcodes are encrypted at rest in `%LOCALAPPDATA%\MiniMote\vault.bin` using Win32 DPAPI; idempotent Alembic migrations upgrade existing v1.0.0 databases safely.
+- **Extended 12-Category Grounded Intelligence**: Adaptive 2-pass extraction on 3B–7B local models vs 1-pass on Cloud/≥12B models with citation verification (`source_segment_ids` & confidence).
 - **512 MB Streaming Media Uploads**: Memory-safe chunked multipart uploads (`POST /api/transcribe/upload`) plus `--ctx-size 16384 --flash-attn on -ctk q8_0 -ctv q8_0` and automatic map-reduce chunking for 500+ segment transcripts.
 
 **Build the Windows Installer from source**:
@@ -79,10 +80,11 @@ powershell -ExecutionPolicy Bypass -File desktop\scripts\build_windows_installer
 # Outputs: dist\MiniMote\MiniMote.exe and dist\installer\MiniMote-Setup.exe
 ```
 
-**Verified RTX 5060 Laptop GPU Benchmarks** (`Qwen2.5-7B-Instruct-Q4_K_M` + `whisper-large-v3-turbo-q5_0`):
-- Vulkan Whisper (60s audio): **`23.71s`** (~2.5× faster than real time; `573.4 MB` loaded in VRAM).
-- Vulkan LLM (550-segment long transcript, chunked): **`61.70s`** at **`90%` GPU utilization** (`7,548 / 8,151 MiB` VRAM).
-- Automated backend tests: **`46 / 46 passed`** (`pytest`).
+**Verified Test & Benchmark Summary**:
+- Vulkan Whisper (`large-v3-turbo-q5_0`, 60s audio): **`23.71s`** (~2.5× faster than real time; RTX 5060 `NV_coopmat2`).
+- Vulkan LLM (`Qwen2.5-7B-Instruct-Q4_K_M`, 550-segment chunked): **`61.70s`** at **`90%` GPU utilization** (`7,548 / 8,151 MiB` VRAM).
+- Automated backend tests: **`66 / 66 passed`** (`pytest`).
+- Frontend build: **`tsc --noEmit && vite build`** clean (0 errors).
 
 ## Sample Payloads
 - `samples/tenglish_meeting.json` — Mixed Telugu-English (Tenglish) meeting transcript.

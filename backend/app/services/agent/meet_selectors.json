@@ -1,0 +1,57 @@
+{
+  "version": "2026.12.1",
+  "platform": "google_meet",
+  "guest_name_inputs": [
+    "input[placeholder*='Your name' i]",
+    "input[aria-label*='Your name' i]",
+    "input[type='text']"
+  ],
+  "mic_buttons": [
+    "button[aria-label*='microphone' i]",
+    "div[role='button'][aria-label*='microphone' i]"
+  ],
+  "cam_buttons": [
+    "button[aria-label*='camera' i]",
+    "div[role='button'][aria-label*='camera' i]"
+  ],
+  "join_buttons": [
+    "button:has-text('Ask to join')",
+    "button:has-text('Join now')",
+    "button:has-text('Switch here')",
+    "button:has-text('Join anyway')"
+  ],
+  "lobby_text_hints": [
+    "asking to be let in",
+    "you'll join the call when someone lets you in",
+    "waiting for the host",
+    "please wait until a meeting host brings you in"
+  ],
+  "ended_text_hints": [
+    "you left the meeting",
+    "you've been removed from the meeting",
+    "the meeting has ended",
+    "no one else is here"
+  ],
+  "captcha_or_block_hints": [
+    "verify you're not a robot",
+    "unusual traffic",
+    "sign in to continue",
+    "you can't join this video call"
+  ],
+  "leave_buttons": [
+    "button[aria-label*='Leave call' i]"
+  ],
+  "chat_toggle_buttons": [
+    "button[aria-label*='Chat with everyone' i]",
+    "button[aria-label*='Open chat' i]"
+  ],
+  "chat_inputs": [
+    "textarea[aria-label*='Send a message' i]",
+    "textarea[placeholder*='Send a message' i]"
+  ],
+  "participant_count_selectors": [
+    "button[aria-label*='Show everyone' i] span",
+    "button[aria-label*='People' i] span",
+    "[data-participant-id]"
+  ]
+}

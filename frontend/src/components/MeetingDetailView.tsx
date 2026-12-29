@@ -1237,7 +1237,70 @@ export function MeetingDetailView({
                     </ul>
                   )}
                 </div>
+
+                {meeting.pendingDiscussions && meeting.pendingDiscussions.length > 0 && (
+                  <div className="glass-shell rounded-2xl p-5">
+                    <h3 className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 mb-2.5">
+                      PENDING DISCUSSIONS
+                    </h3>
+                    <ul className="space-y-2 text-xs text-neutral-700 leading-relaxed list-disc pl-4">
+                      {meeting.pendingDiscussions.map((p, i) => (
+                        <li key={i}>
+                          {p.text}
+                          {p.confidence && (
+                            <span className="ml-1.5 font-mono text-[10px] text-neutral-400">
+                              [{p.confidence}]
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {meeting.followUpRecommendations && meeting.followUpRecommendations.length > 0 && (
+                  <div className="glass-shell rounded-2xl p-5">
+                    <h3 className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 mb-2.5">
+                      FOLLOW-UP RECOMMENDATIONS
+                    </h3>
+                    <ul className="space-y-2 text-xs text-neutral-700 leading-relaxed list-disc pl-4">
+                      {meeting.followUpRecommendations.map((f, i) => (
+                        <li key={i}>
+                          {f.text}
+                          {f.confidence && (
+                            <span className="ml-1.5 font-mono text-[10px] text-neutral-400">
+                              [{f.confidence}]
+                            </span>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
+
+              {meeting.participantContributions && meeting.participantContributions.length > 0 && (
+                <div className="glass-shell rounded-2xl p-5">
+                  <h3 className="font-mono text-[11px] tracking-[0.12em] text-neutral-500 mb-3">
+                    PARTICIPANT CONTRIBUTIONS
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {meeting.participantContributions.map((pc, i) => (
+                      <div key={i} className="rounded-xl bg-white/60 border border-black/8 p-3 text-xs">
+                        <p className="font-medium text-[#2A1C14]">{pc.participant}</p>
+                        <p className="text-neutral-600 mt-0.5">{pc.summary}</p>
+                        {pc.key_points && pc.key_points.length > 0 && (
+                          <ul className="list-disc pl-4 mt-1.5 space-y-0.5 text-[11px] text-neutral-700">
+                            {pc.key_points.slice(0, 3).map((kp, j) => (
+                              <li key={j}>{kp}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

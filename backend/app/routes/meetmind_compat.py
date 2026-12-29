@@ -220,22 +220,28 @@ def compat_analyze(
         for d in result.summary.decisions
     ]
 
+    intel = result.summary.intelligence
     analysis_payload = {
         "executiveSummary": result.summary.executive_summary,
-        "mainTopics": [payload.title.strip() or "Meeting Discussion"],
-        "keyDiscussionPoints": [
-            line.strip()
-            for line in result.summary.executive_summary.splitlines()
-            if line.strip()
-        ][:5],
+        "detailedSummary": (intel.detailed_summary if intel and intel.detailed_summary else result.summary.executive_summary),
+        "mainTopics": (intel.main_topics if intel and intel.main_topics else [payload.title.strip() or "Meeting Discussion"]),
+        "keyDiscussionPoints": (
+            [kp.text for kp in intel.key_discussion_points]
+            if intel and intel.key_discussion_points
+            else [line.strip() for line in result.summary.executive_summary.splitlines() if line.strip()][:5]
+        ),
         "confirmedDecisions": decisions,
         "suggestions": [],
         "scheduledEvents": [],
         "tasks": raw_tasks,
-        "unresolvedQuestions": [],
-        "risksAndBlockers": [],
+        "unresolvedQuestions": ([q.text for q in intel.unanswered_questions] if intel else []),
+        "pendingDiscussions": ([p.model_dump() for p in intel.pending_discussions] if intel else []),
+        "participantContributions": ([pc.model_dump() for pc in intel.participant_contributions] if intel else []),
+        "risksAndBlockers": ([r.text for r in intel.risks_and_blockers] if intel else []),
+        "followUpRecommendations": ([f.model_dump() for f in intel.follow_up_recommendations] if intel else []),
         "nextSteps": [t.title for t in active_tasks[:4]],
         "itemsRequiringReview": review_items,
+        "extractionPasses": (intel.extraction_passes if intel else 1),
     }
 
     return JSONResponse(
@@ -642,6 +648,7 @@ def _serialize_meeting_record(detail: Any) -> dict[str, Any]:
 
     source_type = detail.latest_transcript.source_type if detail.latest_transcript else "text_json"
     source_mode = "audio" if source_type in {"audio_asr", "live_stream"} else "paste"
+    intel = detail.latest_summary.intelligence if detail.latest_summary else None
 
     return {
         "id": detail.id,
@@ -655,15 +662,21 @@ def _serialize_meeting_record(detail: Any) -> dict[str, Any]:
         "rawTranscript": "\n".join(raw_lines),
         "transcript": transcript_lines,
         "executiveSummary": summary_text,
-        "mainTopics": [detail.title],
-        "keyDiscussionPoints": [
-            line.strip() for line in summary_text.splitlines() if line.strip()
-        ][:5],
+        "detailedSummary": (intel.detailed_summary if intel and intel.detailed_summary else summary_text),
+        "mainTopics": (intel.main_topics if intel and intel.main_topics else [detail.title]),
+        "keyDiscussionPoints": (
+            [kp.text for kp in intel.key_discussion_points]
+            if intel and intel.key_discussion_points
+            else [line.strip() for line in summary_text.splitlines() if line.strip()][:5]
+        ),
         "decisions": decisions,
         "suggestions": [],
         "scheduledEvents": [],
-        "unresolvedQuestions": [],
-        "risksAndBlockers": [],
+        "unresolvedQuestions": ([q.text for q in intel.unanswered_questions] if intel else []),
+        "pendingDiscussions": ([p.model_dump() for p in intel.pending_discussions] if intel else []),
+        "participantContributions": ([pc.model_dump() for pc in intel.participant_contributions] if intel else []),
+        "risksAndBlockers": ([r.text for r in intel.risks_and_blockers] if intel else []),
+        "followUpRecommendations": ([f.model_dump() for f in intel.follow_up_recommendations] if intel else []),
         "nextSteps": [t["description"] for t in tasks[:4]],
         "reviewItems": review_items,
         "tasks": tasks,

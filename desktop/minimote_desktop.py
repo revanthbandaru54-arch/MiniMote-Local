@@ -59,7 +59,9 @@ from app.config import (
 )
 from app.launcher.hotkey_daemon import run_win32_hotkey_loop
 from app.main import app as fastapi_app
+from app.services.agent.orchestrator import agent_orchestrator
 from app.services.local_runtime import local_runtime
+from app.services.scheduler_service import scheduler_service
 from startup_registry import set_start_with_windows
 from wasapi_capture import DesktopCaptureManager
 
@@ -84,7 +86,7 @@ def _pick_port(preferred: int = 8765) -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         try:
             s.bind(("127.0.0.1", preferred))
-            return preferred
+            return int(s.getsockname()[1])
         except OSError:
             s.bind(("127.0.0.1", 0))
             return int(s.getsockname()[1])
@@ -167,12 +169,14 @@ def main() -> int:
     parser.add_argument("--headless-smoke", action="store_true", help="Boot server briefly without GUI (smoke test)")
     args = parser.parse_args()
 
-    mutex = _acquire_single_instance_mutex()
-    if mutex is None:
-        # Already running
-        return 0
+    mutex = None
+    if not args.headless_smoke:
+        mutex = _acquire_single_instance_mutex()
+        if mutex is None:
+            # Already running
+            return 0
 
-    port = _pick_port(8765)
+    port = _pick_port(0 if args.headless_smoke else 8765)
     base_url = f"http://127.0.0.1:{port}"
     quit_requested = threading.Event()
     window_ref: list[Any] = [None]
@@ -247,6 +251,8 @@ def main() -> int:
         print(f"READY {base_url}", flush=True)
         time.sleep(2.0)
         capture_mgr.stop_session(auto_summarize=False)
+        agent_orchestrator.shutdown_all()
+        scheduler_service.stop()
         local_runtime.shutdown_all()
         uvi_server.should_exit = True
         server_thread.join(timeout=5.0)
@@ -270,6 +276,14 @@ def main() -> int:
         quit_requested.set()
         try:
             capture_mgr.stop_session(auto_summarize=False)
+        except Exception:
+            pass
+        try:
+            agent_orchestrator.shutdown_all()
+        except Exception:
+            pass
+        try:
+            scheduler_service.stop()
         except Exception:
             pass
         try:

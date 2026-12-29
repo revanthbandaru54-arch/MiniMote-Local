@@ -11,9 +11,13 @@ from dotenv import dotenv_values
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 _DOTENV_PATH = _REPO_ROOT / ".env"
 
-_VALID_COMPUTE_MODES = {"local_embedded", "ollama", "gemini", "auto"}
+_VALID_COMPUTE_MODES = {"local_embedded", "ollama", "gemini", "hybrid", "auto"}
 _VALID_GPU_BACKENDS = {"auto", "vulkan", "cpu"}
 _VALID_CAPTURE_SOURCES = {"mic_and_system", "mic_only"}
+_VALID_COMPUTE_PROFILES = {"economy", "balanced", "performance", "privacy_first"}
+_VALID_ASR_PROVIDERS = {"local_embedded", "gemini", "openai", "groq"}
+_VALID_LLM_PROVIDERS = {"local_embedded", "ollama", "gemini", "openai", "groq", "cerebras"}
+_VALID_BROWSER_CHANNELS = {"auto", "msedge", "chrome"}
 
 
 def is_desktop_mode() -> bool:
@@ -66,8 +70,15 @@ def _desktop_settings_path() -> Path:
 def _default_desktop_settings() -> dict[str, Any]:
     return {
         "compute_mode": "local_embedded" if is_desktop_mode() else "gemini",
+        "compute_profile": "balanced",
+        "privacy_lock_local_only": False,
+        "asr_provider": "local_embedded" if is_desktop_mode() else "gemini",
+        "llm_provider": "local_embedded" if is_desktop_mode() else "gemini",
+        "asr_cloud_model": None,
+        "llm_cloud_model": None,
         "active_llm_model_id": None,
         "active_whisper_model_id": None,
+        "active_interactive_model_id": None,
         "gpu_backend": "auto",
         "idle_unload_seconds": 300,
         "vram_swap_threshold_mb": 6144,
@@ -76,6 +87,13 @@ def _default_desktop_settings() -> dict[str, Any]:
         "local_diarization_enabled": True,
         "capture_source": "mic_and_system",
         "start_with_windows": False,
+        "agent_display_name": "MiniMote AI Assistant",
+        "agent_disclosure_enabled": True,
+        "agent_disclosure_message": "MiniMote AI Assistant has joined to take meeting notes (mic/cam off).",
+        "agent_lobby_timeout_sec": 600,
+        "agent_empty_leave_sec": 180,
+        "agent_max_duration_min": 120,
+        "agent_browser_channel": "auto",
     }
 
 
@@ -88,10 +106,55 @@ def _normalize_desktop_settings(raw: dict[str, Any]) -> dict[str, Any]:
     if mode in _VALID_COMPUTE_MODES:
         data["compute_mode"] = mode
 
-    for key in ("active_llm_model_id", "active_whisper_model_id"):
+    profile = str(raw.get("compute_profile") or data["compute_profile"]).strip().lower()
+    if profile in _VALID_COMPUTE_PROFILES:
+        data["compute_profile"] = profile
+
+    if "privacy_lock_local_only" in raw:
+        data["privacy_lock_local_only"] = bool(raw["privacy_lock_local_only"])
+
+    asr_p = str(raw.get("asr_provider") or data["asr_provider"]).strip().lower()
+    if asr_p in _VALID_ASR_PROVIDERS:
+        data["asr_provider"] = asr_p
+
+    llm_p = str(raw.get("llm_provider") or data["llm_provider"]).strip().lower()
+    if llm_p in _VALID_LLM_PROVIDERS:
+        data["llm_provider"] = llm_p
+
+    for key in (
+        "active_llm_model_id",
+        "active_whisper_model_id",
+        "active_interactive_model_id",
+        "asr_cloud_model",
+        "llm_cloud_model",
+    ):
         if key in raw:
             val = raw[key]
             data[key] = str(val).strip() if val else None
+
+    if "agent_display_name" in raw and raw["agent_display_name"]:
+        data["agent_display_name"] = str(raw["agent_display_name"]).strip()[:120]
+
+    if "agent_disclosure_enabled" in raw:
+        data["agent_disclosure_enabled"] = bool(raw["agent_disclosure_enabled"])
+
+    if "agent_disclosure_message" in raw:
+        data["agent_disclosure_message"] = str(raw["agent_disclosure_message"] or "").strip()[:400]
+
+    for key, lo, hi in (
+        ("agent_lobby_timeout_sec", 30, 3600),
+        ("agent_empty_leave_sec", 15, 1800),
+        ("agent_max_duration_min", 5, 480),
+    ):
+        if key in raw:
+            try:
+                data[key] = max(lo, min(hi, int(raw[key])))
+            except (TypeError, ValueError):
+                pass
+
+    ch = str(raw.get("agent_browser_channel") or data["agent_browser_channel"]).strip().lower()
+    if ch in _VALID_BROWSER_CHANNELS:
+        data["agent_browser_channel"] = ch
 
     gpu = str(raw.get("gpu_backend") or data["gpu_backend"]).strip().lower()
     if gpu in _VALID_GPU_BACKENDS:

@@ -7,12 +7,13 @@ import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import subprocess
 import sys
 import threading
 from typing import Any, Literal
 
-from app.config import get_bundled_bin_dir
+from app.config import get_bundled_bin_dir, get_models_dir
 
 TierName = Literal["lite", "balanced", "high"]
 
@@ -29,6 +30,66 @@ def recommend_tier(vram_mb: int, ram_mb: int) -> TierName:
     if vram_mb >= 6500 and ram_mb >= 12000:
         return "balanced"
     return "lite"
+
+
+def estimate_model_vram_mb(
+    weights_mb: float,
+    layers: int,
+    kv_heads: int,
+    head_dim: int,
+    ctx_len: int = 8192,
+    kv_bytes: int = 1,
+    overhead_mb: int = 512,
+) -> int:
+    """Estimate peak VRAM (MB) including weights, KV cache, and runtime overhead."""
+    kv_cache_mb = (2.0 * layers * kv_heads * head_dim * ctx_len * kv_bytes) / (1024.0 * 1024.0)
+    return int(round(max(0.0, weights_mb) + max(0.0, kv_cache_mb) + overhead_mb))
+
+
+def _check_avx2_support() -> bool:
+    if sys.platform == "win32":
+        try:
+            # PF_AVX2_INSTRUCTIONS_AVAILABLE = 40
+            return bool(ctypes.windll.kernel32.IsProcessorFeaturePresent(40))
+        except Exception:
+            return False
+    return False
+
+
+def _get_disk_free_gb(target_dir: Path | None = None) -> float:
+    try:
+        path = target_dir or get_models_dir()
+        path.mkdir(parents=True, exist_ok=True)
+        usage = shutil.disk_usage(str(path))
+        return round(usage.free / (1024.0 ** 3), 2)
+    except Exception:
+        return 0.0
+
+
+def detect_installed_browsers() -> dict[str, str | None]:
+    """Detect installed Microsoft Edge and Google Chrome executables for Playwright."""
+    candidates: dict[str, list[str]] = {
+        "msedge": [
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        ],
+        "chrome": [
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+            str(Path(os.environ.get("LOCALAPPDATA", "")) / "Google" / "Chrome" / "Application" / "chrome.exe"),
+        ],
+    }
+    result: dict[str, str | None] = {"msedge": None, "chrome": None}
+    for key, paths in candidates.items():
+        for p in paths:
+            if p and Path(p).is_file():
+                result[key] = p
+                break
+        if result[key] is None:
+            found = shutil.which(key)
+            if found:
+                result[key] = found
+    return result
 
 
 def _get_cpu_name() -> str:
@@ -309,19 +370,28 @@ def detect_hardware(
     else:
         gpu_summary = f"CPU Only · {cpu_cores} cores"
 
+    gpu_vendor = str(primary_gpu.get("vendor") or "none") if primary_gpu else "none"
+    disk_free_gb = _get_disk_free_gb()
+    avx2_supported = _check_avx2_support()
+    browsers = detect_installed_browsers()
+
     profile = {
         "cpu_name": cpu_name,
         "cpu_cores": cpu_cores,
+        "avx2_supported": avx2_supported,
         "ram_total_mb": ram_total_mb,
         "ram_available_mb": ram_available_mb,
+        "disk_free_gb": disk_free_gb,
         "gpus": merged_gpus,
         "primary_gpu": primary_gpu,
+        "gpu_vendor": gpu_vendor,
         "max_vram_mb": max_vram_mb,
         "has_gpu": has_gpu,
         "vulkan_available": vulkan_available,
         "preferred_device_id": preferred_device_id,
         "recommended_tier": tier,
         "gpu_summary": gpu_summary,
+        "installed_browsers": browsers,
     }
     with _CACHE_LOCK:
         _CACHED_PROFILE = profile

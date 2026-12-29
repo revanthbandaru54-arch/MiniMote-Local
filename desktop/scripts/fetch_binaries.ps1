@@ -65,8 +65,9 @@ if (-not (Test-Path $LlamaExe)) {
 
 # 2. whisper.cpp (Windows x64 — prefer real Vulkan GPU binary from jerryshell/whisper.cpp-windows-vulkan-bin, fallback to official BLAS/CPU)
 $WhisperExe = Join-Path $WhisperDir "whisper-cli.exe"
+$WhisperServerExe = Join-Path $WhisperDir "whisper-server.exe"
 $WhisperVkDll = Join-Path $WhisperDir "ggml-vulkan.dll"
-if (-not (Test-Path $WhisperExe) -or -not (Test-Path $WhisperVkDll)) {
+if (-not (Test-Path $WhisperExe) -or -not (Test-Path $WhisperServerExe) -or -not (Test-Path $WhisperVkDll)) {
     $WhisperDownloaded = $false
     try {
         Write-Host "[MiniMote] Querying jerryshell/whisper.cpp-windows-vulkan-bin latest release..."
@@ -77,7 +78,7 @@ if (-not (Test-Path $WhisperExe) -or -not (Test-Path $WhisperVkDll)) {
             New-Item -ItemType Directory -Force -Path $WhisperDir | Out-Null
             $WhisperZip = Join-Path $TempDir $VkAsset.name
             Download-And-ExtractZip -Url $VkAsset.browser_download_url -ZipPath $WhisperZip -DestDir $WhisperDir
-            Get-ChildItem -Path $WhisperDir -Filter "*.exe" | Where-Object { $_.Name -ne "whisper-cli.exe" } | Remove-Item -Force
+            Get-ChildItem -Path $WhisperDir -Filter "*.exe" | Where-Object { $_.Name -notin @("whisper-cli.exe", "whisper-server.exe") } | Remove-Item -Force
             Write-Host "[MiniMote] Extracted Vulkan whisper.cpp ($($VkAsset.name)) -> $WhisperDir"
             $WhisperDownloaded = (Test-Path $WhisperExe)
         }
@@ -110,11 +111,11 @@ if (-not (Test-Path $WhisperExe) -or -not (Test-Path $WhisperVkDll)) {
         }
         $WhisperZip = Join-Path $TempDir $WhisperAsset.name
         Download-And-ExtractZip -Url $WhisperAsset.browser_download_url -ZipPath $WhisperZip -DestDir $WhisperDir
-        Get-ChildItem -Path $WhisperDir -Filter "*.exe" | Where-Object { $_.Name -ne "whisper-cli.exe" } | Remove-Item -Force
+        Get-ChildItem -Path $WhisperDir -Filter "*.exe" | Where-Object { $_.Name -notin @("whisper-cli.exe", "whisper-server.exe") } | Remove-Item -Force
         Write-Host "[MiniMote] Extracted whisper.cpp ($($WhisperAsset.name)) -> $WhisperDir"
     }
 } else {
-    Write-Host "[MiniMote] Vulkan whisper-cli.exe + ggml-vulkan.dll already present."
+    Write-Host "[MiniMote] Vulkan whisper-cli.exe + whisper-server.exe + ggml-vulkan.dll already present."
 }
 
 # 3. ffmpeg.exe (copy from local install if available)

@@ -16,7 +16,9 @@ from app.config import get_settings, is_desktop_mode  # noqa: E402
 from app.database import init_db  # noqa: E402
 from app.logging_config import configure_logging, log_app_event  # noqa: E402
 from app.routes import (  # noqa: E402
+    agent,
     health,
+    infra,
     intelligence,
     local_ai,
     meetmind_compat,
@@ -24,7 +26,9 @@ from app.routes import (  # noqa: E402
     stream,
     tasks,
 )
+from app.services.agent.orchestrator import agent_orchestrator  # noqa: E402
 from app.services.local_runtime import local_runtime  # noqa: E402
+from app.services.scheduler_service import scheduler_service  # noqa: E402
 
 
 @asynccontextmanager
@@ -32,6 +36,8 @@ async def lifespan(_app: FastAPI):
     configure_logging()
     init_db()
     settings = get_settings()
+    if is_desktop_mode():
+        scheduler_service.start()
     log_app_event(
         "app_startup",
         metadata={
@@ -45,15 +51,17 @@ async def lifespan(_app: FastAPI):
     try:
         yield
     finally:
+        agent_orchestrator.shutdown_all()
+        scheduler_service.stop()
         local_runtime.shutdown_all()
 
 
 app = FastAPI(
     title="MiniMote AI Backend",
-    version="0.2.0",
+    version="2.0.0",
     description=(
-        "Backend-only AI Meeting Summarization, Live & Recorded Transcription, "
-        "and Conditional Task Engine powered by Gemini 3.5 Flash (gemini-3.5-flash)."
+        "Autonomous AI Meeting Agent (Mode A: Silent Notetaker) & Adaptive Local/Cloud/Hybrid "
+        "AI Infrastructure with Grounded 12-Category Intelligence."
     ),
     lifespan=lifespan,
 )
@@ -92,6 +100,8 @@ async def privacy_safe_request_logger(request: Request, call_next):
 
 # Register API routers BEFORE SPA catch-all route
 app.include_router(health.router)
+app.include_router(infra.router)
+app.include_router(agent.router)
 app.include_router(local_ai.router)
 app.include_router(meetmind_compat.router)
 app.include_router(meetings.router)
